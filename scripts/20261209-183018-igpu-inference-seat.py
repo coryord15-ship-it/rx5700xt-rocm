@@ -1,0 +1,1827 @@
+# igpu-inference-seat.py
+#
+# Joe Link job: RX 5700 XT rolling queue, OFF-LABEL
+# item E6 -- iGPU AS AN ALWAYS-ON INFERENCE SEAT
+# (dual-stack, ONE job, BOTH arms).
+#
+# QUESTION: can the integrated GPU (gfx1036, the
+# Ryzen 9 9900X3D's built-in Radeon graphics) serve
+# as a dedicated always-on inference seat for a
+# tiny model -- the wake-word / routing / triage
+# class of work that should never have to wake a
+# discrete card or compete with the main seat?
+#
+# TWO ARMS, ONE JOB, EACH INDEPENDENTLY VERIFIED:
+#   (a) ROCm/HIP arm -- a ROCm route to the iGPU:
+#       a ROCm llama.cpp binary (llama-cli) whose
+#       own --list-devices names the iGPU, and/or a
+#       torch venv that enumerates gfx1036. The
+#       GGUF generation measurement uses the ROCm
+#       llama-cli route when it verifies; torch
+#       enumeration alone is recorded as evidence
+#       but is NOT a generation number (torch in
+#       these venvs cannot load a GGUF, and this
+#       job never borrows a number across routes).
+#   (b) Vulkan arm -- a Vulkan llama.cpp binary
+#       (llama-cli) whose own --list-devices names
+#       the iGPU as a Vulkan device (the fork tree
+#       first, then the official Vulkan tree, the
+#       same discovery order second-seat-serving.py
+#       uses for its server).
+#   An arm that cannot verify its route is
+#   recorded not-run WITH the searched evidence
+#   (every venv, binary, and --list-devices output
+#   consulted). An unverified arm never inherits
+#   the other arm's numbers.
+#
+# NO SERVER IS STARTED BY THIS SCRIPT. All
+# inference runs through one-shot llama-cli
+# invocations via subprocess.run: each call loads
+# the model, generates, prints, and exits on its
+# own. That is deliberate for a seat question --
+# the per-call load cost is part of what an
+# always-on seat would amortise, so load success
+# and load wall time are recorded separately from
+# generation speed -- and it means no standing
+# service can be left running on any exit path.
+# Children are run ONLY via subprocess.run (argv
+# form, stdin DEVNULL, bounded timeouts). This
+# file contains no other child-process mechanism
+# and never signals or terminates any process:
+# every child it starts ends by exiting itself,
+# or by subprocess.run's own timeout handling on
+# that exact child.
+#
+# MODEL SELECTION (mechanical, stated in advance):
+#   Inventory every on-disk GGUF first: the LM
+#   Studio models folders and the Hugging Face
+#   hub cache (paths in GGUF_ROOTS below), each
+#   recorded with its size. NO download happens
+#   in this script, ever.
+#   * Preferred: the smallest GGUF whose name
+#     marks it as tiny class (0.5B / 0.6B / 0.8B /
+#     1B / 1.5B / 2B in the file name -- the
+#     Qwen3.5-0.8B class the question names).
+#   * Else: the smallest GGUF on disk, IF it is
+#     at most JUDGMENT_MAX_GB (3 GiB) -- a small
+#     model standing in for the tiny class, with
+#     the judgment call flagged in the header
+#     output and in RESULT_JSON.
+#   * Else (smallest GGUF larger than that, or no
+#     GGUF at all): no model is substituted
+#     silently. Both arms are recorded not-run
+#     for the model reason, with the full
+#     inventory as evidence.
+#
+# MEASUREMENT PER VERIFIED ARM:
+#   * Load success: the correctness call itself
+#     must load the model and exit 0 (its wall
+#     time is the recorded load+generate time;
+#     the generation-only rate comes from the
+#     binary's own timing lines when present).
+#   * Correctness gate BEFORE any timed number:
+#     greedy decoding (temperature 0, fixed seed)
+#     on CORRECTNESS_PROMPT, run TWICE on the
+#     same arm; the gate passes only if both
+#     outputs are non-empty AND identical. A
+#     failed gate withholds that arm's numbers:
+#     they are recorded as evidence under
+#     "withheld" and the arm's verdict cannot be
+#     viable.
+#   * Generation: tg tok/s on PROMPTS (3 fixed
+#     prompts, stated below) x N_PREDICT = 64
+#     tokens each, greedy. The rate is taken from
+#     llama-cli's own eval timing line when it
+#     parses; otherwise from completed tokens /
+#     wall seconds of the generation call, with
+#     the method recorded either way.
+#   * Power: NOT MEASURED for the iGPU seat.
+#     The available sensor route (amdsmi /
+#     rocm-smi) returns system / discrete-card
+#     lines with no per-device attribution that
+#     can be tied to the gfx1036 device verified
+#     in this run, so idle_w / load_w are always
+#     recorded "not-measured" for an arm. Any
+#     watt value the sensor route returns is kept
+#     ONLY as clearly-labeled UNATTRIBUTED
+#     evidence, never as the arm's power figures
+#     -- never estimated, never borrowed from a
+#     discrete card's sensor line.
+#
+# FIXED PROMPTS (stated here, before measuring):
+#   correctness: "The capital of France is"
+#   timing 1: "Explain in one sentence why the
+#              sky is blue:"
+#   timing 2: "List three primary colors:"
+#   timing 3: "Write a haiku about rain:"
+#   Each timing prompt generates exactly 64
+#   tokens, greedy, seed 42, context 2048.
+#
+# VERDICT CATEGORIES (stated here, BEFORE any
+# measuring; applied mechanically per arm):
+#   "seat viable": route verified, model loaded,
+#     correctness gate passed, and median tg
+#     >= VIABLE_TG_TOKS (5.0 tok/s -- a triage /
+#     routing seat answers short prompts; 5 tok/s
+#     returns a 32-token routing reply in about
+#     6 s worst case and far faster typically,
+#     and the bar is about the seat being usable
+#     always-on, not about beating a real GPU).
+#   "viable-but-slow": route verified, model
+#     loaded, correctness gate passed, but median
+#     tg < 5.0 tok/s (the seat works; it is slow).
+#   "walled": anything else -- no verified route,
+#     no usable on-disk model, load failure, or a
+#     failed correctness gate -- with the reason
+#     and evidence recorded.
+# OVERALL VERDICT: "seat viable" if ANY arm is
+# seat viable (naming the arm); else
+# "viable-but-slow" if any arm is; else "walled"
+# with both arms' reasons. Each arm's verdict
+# stands on its own numbers only.
+#
+# DEVICE VERIFICATION (fail-closed):
+#   Target: the integrated GPU, arch gfx1036.
+#   * ROCm/HIP: the torch probe child enumerates
+#     every HIP device BY NAME + gcnArchName; the
+#     iGPU counts only if some device's arch base
+#     is exactly gfx1036 (its name is recorded
+#     verbatim). A ROCm llama binary counts only
+#     if its --list-devices output carries a line
+#     for that same device name on a ROCm/HIP
+#     backend line, and the binary's --help
+#     verifies a device-selection flag. NAME
+#     BASIS: when a torch-probe gfx1036 name
+#     exists it is the SOLE match basis for
+#     earning any number. Only when no torch
+#     gfx1036 name exists may a CIM / registry
+#     name serve as the basis, and then only if
+#     that adapter is POSITIVELY identified as
+#     the integrated / integrated-class GPU (see
+#     integrated_positive_reason: explicit
+#     'integrated' wording, or AMD's generic
+#     'Radeon Graphics' naming with no RX /
+#     model-number designation, or Intel UHD /
+#     Iris integrated naming) -- never merely
+#     because its name lacks a discrete needle.
+#     Unidentified adapter names are inventory
+#     evidence only. If no positive identification
+#     can be made, both arms fail closed.
+#   * Vulkan: a binary counts only if its
+#     --list-devices output carries a Vulkan line
+#     naming that same iGPU device (same name
+#     matching as above) and NOT naming a discrete
+#     card; the discrete needles (5700, 9070) on
+#     the chosen line reject it outright.
+#   * Indexes / device ids are NEVER assumed:
+#     the id used on the generation command line
+#     is parsed from that same binary's own
+#     --list-devices output in this same run.
+#   * If the iGPU's name cannot be positively
+#     established from ANY source (torch probe,
+#     CIM, registry), both arms fail closed as
+#     walled -- a name guessed is a number
+#     credited to the wrong silicon waiting to
+#     happen.
+#
+# House rules (mirroring non-graphics-compute.py
+# and canary-service.py): fail-closed LM Studio
+# gate (clear ONLY on a well-formed HTTP 200,
+# status exactly 200, from 127.0.0.1:1298
+# /api/v0/models listing no loaded model, OR a
+# definitive connection-refused on that loopback
+# port; a status of None or anything else is
+# indeterminate and aborts); environment header
+# (versions, driver, venv paths, GPU names +
+# archs, input file names AND sizes); GPU clock /
+# power sampled at start and end with explicit
+# unavailable-with-reason strings on EVERY exit
+# path including the LM abort and the crash
+# handler (never a bare None); PROGRESS lines
+# (label/done/total/value); RESULT_JSON on every
+# exit path with no bare-None state fields;
+# children ONLY via subprocess.run; stdlib-only
+# parent (torch is imported only by the probe
+# child, inside a project venv); pure ASCII;
+# soft deadline 3600 s, well under the 7200 s
+# agent cap, with per-call timeouts; writes
+# confined to the job's own run folder; no
+# downloads; no network beyond the localhost LM
+# gate check; LM Studio and Unsloth state is
+# never touched (the gate only reads).
+import errno
+import json
+import os
+import platform
+import re
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+LM_BASE = "http://127.0.0.1:1298"
+TOTAL_STAGES = 9
+SOFT_DEADLINE_S = 3600
+START = time.time()
+GPU_STATE_START = ("unavailable: GPU clock/power "
+                   "not sampled yet (initial state; "
+                   "no sample taken)")
+
+TARGET_ARCH = "gfx1036"
+DISCRETE_NEEDLES = ("5700", "9070")
+
+BASE = Path(r"D:\YourProject\gpu-driver-research\windows")
+TEST_ROOT = BASE / "gfx1010-test"
+IGPU_ROOT = BASE / "igpu-test"
+RUN_DIR = TEST_ROOT / ("run-igpu-inference-seat-"
+                       + time.strftime("%Y%m%d-%H%M%S"))
+
+# Venvs inventoried for the ROCm/HIP arm (torch
+# enumeration of gfx1036), in probe order.
+CANDIDATE_VENVS = [
+    IGPU_ROOT / "venv-igpu",
+    TEST_ROOT / "venv-gfx1010",
+    BASE / "venv-rocm10",
+]
+
+# llama.cpp trees inventoried for binaries, in
+# search order. The Vulkan arm prefers the fork
+# tree, then the official Vulkan tree (the
+# second-seat-serving.py order); the ROCm arm
+# accepts only trees whose path or device output
+# marks them ROCm/HIP, never a Vulkan binary.
+LLAMA_TREES = [
+    Path(r"D:\YourProject\moe-arm2\fork"),
+    Path(r"D:\YourProject\moe-arm2"
+         r"\vulkan-official\b12843"),
+    BASE,
+    TEST_ROOT,
+    IGPU_ROOT,
+]
+
+# GGUF inventory roots: LM Studio models folders
+# plus the Hugging Face hub cache. Existence is
+# checked at runtime; missing roots are recorded.
+GGUF_ROOTS = [
+    Path(r"C:\Users\coryo\.lmstudio\models"),
+    Path(r"C:\Users\coryo\.cache\lm-studio\models"),
+    Path(r"C:\Users\coryo\.cache\huggingface\hub"),
+]
+
+# Tiny-class name test (B3 fix): boundary-aware,
+# so "1b" cannot match inside "11b" and "2b"
+# cannot match inside "12b". The size token must
+# not be preceded by a digit or '.' and the 'b'
+# must not be followed by a digit.
+TINY_NAME_RE = re.compile(
+    r"(?<![0-9.])(0\.5|0\.6|0\.8|1|1\.5|2)b(?![0-9])")
+JUDGMENT_MAX_GB = 3.0
+
+CORRECTNESS_PROMPT = "The capital of France is"
+PROMPTS = [
+    "Explain in one sentence why the sky is blue:",
+    "List three primary colors:",
+    "Write a haiku about rain:",
+]
+N_PREDICT = 64
+SEED = 42
+CTX_SIZE = 2048
+
+VIABLE_TG_TOKS = 5.0
+
+PROBE_TIMEOUT_S = 300
+LISTDEV_TIMEOUT_S = 120
+HELP_TIMEOUT_S = 60
+GEN_TIMEOUT_S = 900
+
+
+def log(msg=""):
+    print(msg, flush=True)
+
+
+def progress(done, total, value):
+    print("PROGRESS label=igpu-inference-seat "
+          "done=%d total=%d value=%s"
+          % (done, total, value), flush=True)
+
+
+def deadline_hit():
+    return time.time() - START > SOFT_DEADLINE_S
+
+
+def file_size_or_none(path):
+    try:
+        return Path(path).stat().st_size
+    except Exception:
+        return None
+
+
+def run_capture(exe, args, timeout_s, cwd=None,
+                env_extra=None):
+    """argv-form only; stdin DEVNULL; bounded
+    timeout via subprocess.run (the only child
+    mechanism in this job). Returns (rc, output).
+    subprocess.run's own timeout handling applies
+    to that exact child only."""
+    env = None
+    if env_extra:
+        env = dict(os.environ)
+        env.update(env_extra)
+    try:
+        p = subprocess.run(
+            [str(exe)] + list(args), capture_output=True,
+            text=True, stdin=subprocess.DEVNULL,
+            timeout=timeout_s, env=env,
+            cwd=str(cwd) if cwd else None)
+        return p.returncode, (p.stdout or "") + (p.stderr or "")
+    except subprocess.TimeoutExpired as e:
+        out = ""
+        if e.stdout:
+            out += e.stdout.decode("utf-8", "replace") \
+                if isinstance(e.stdout, bytes) else e.stdout
+        if e.stderr:
+            out += e.stderr.decode("utf-8", "replace") \
+                if isinstance(e.stderr, bytes) else e.stderr
+        return None, out + "\n[TIMEOUT after %ds]" % timeout_s
+    except Exception as e:
+        return None, "ERROR: %r" % (e,)
+
+
+# ---------------- LM Studio gate ----------------
+# Fail-closed gate, copied from
+# non-graphics-compute.py / canary-service.py.
+# Clear ONLY on a well-formed HTTP 200 (status
+# exactly 200; a status of None is indeterminate)
+# with no loaded model, or a definitive
+# connection-refused on 127.0.0.1:1298.
+
+def lm_loaded_models():
+    """Returns (status, detail): "loaded" / "clear"
+    / "indeterminate". Connection-refused on the
+    loopback port counts as "clear" (LM Studio not
+    running); every other failure is
+    "indeterminate" and callers MUST abort on it."""
+    try:
+        req = urllib.request.Request(
+            LM_BASE + "/api/v0/models",
+            headers={"Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            status_code = getattr(r, "status", None)
+            if status_code != 200:
+                return "indeterminate", (
+                    "LM Studio API returned HTTP %s"
+                    % status_code)
+            raw = r.read().decode("utf-8")
+        data = json.loads(raw)
+        if not isinstance(data, dict) \
+                or not isinstance(data.get("data"), list):
+            return "indeterminate", (
+                "LM Studio API response malformed: "
+                "expected an object with a 'data' list")
+        loaded = []
+        for m in data["data"]:
+            if not isinstance(m, dict):
+                return "indeterminate", (
+                    "LM Studio API response malformed: "
+                    "model entry is not an object")
+            if m.get("state") == "loaded":
+                loaded.append(m.get("id"))
+        if loaded:
+            return "loaded", loaded
+        return "clear", []
+    except urllib.error.HTTPError as e:
+        log("  LM Studio API check failed: %r" % (e,))
+        return "indeterminate", (
+            "LM Studio API HTTP error: %r" % (e,))
+    except urllib.error.URLError as e:
+        reason = getattr(e, "reason", None)
+        if isinstance(reason, ConnectionRefusedError) \
+                or getattr(reason, "errno", None) in (
+                    errno.ECONNREFUSED, 10061):
+            log("  LM Studio API unreachable "
+                "(connection refused): LM Studio is "
+                "not running on %s" % LM_BASE)
+            return "clear", []
+        log("  LM Studio API check failed: %r" % (e,))
+        return "indeterminate", (
+            "LM Studio API unreachable, state unknown: "
+            "%r" % (e,))
+    except (TimeoutError, socket.timeout) as e:
+        log("  LM Studio API check failed: %r" % (e,))
+        return "indeterminate", (
+            "LM Studio API timed out: %r" % (e,))
+    except Exception as e:
+        log("  LM Studio API check failed: %r" % (e,))
+        return "indeterminate", (
+            "LM Studio API check failed: %r" % (e,))
+
+
+# ---------------- environment header ----------------
+
+def registry_display_adapters():
+    adapters = []
+    try:
+        import winreg
+    except Exception as e:
+        log("  registry adapters: winreg unavailable: %r"
+            % (e,))
+        return adapters
+    try:
+        base = winreg.OpenKey(
+            winreg.HKEY_LOCAL_MACHINE,
+            r"SYSTEM\CurrentControlSet\Control\Class"
+            r"\{4d36e968-e325-11ce-bfc1-08002be10318}")
+    except Exception as e:
+        log("  registry adapters: class key unavailable: "
+            "%r" % (e,))
+        return adapters
+    i = 0
+    try:
+        while len(adapters) < 32:
+            try:
+                sub = winreg.EnumKey(base, i)
+            except OSError:
+                break
+            i += 1
+            try:
+                sk = winreg.OpenKey(base, sub)
+                try:
+                    desc = winreg.QueryValueEx(
+                        sk, "DriverDesc")[0]
+                    ver = winreg.QueryValueEx(
+                        sk, "DriverVersion")[0]
+                finally:
+                    winreg.CloseKey(sk)
+            except Exception:
+                continue
+            adapters.append({"name": str(desc),
+                             "driver": str(ver)})
+    finally:
+        try:
+            winreg.CloseKey(base)
+        except Exception:
+            pass
+    return adapters
+
+
+def driver_via_cim():
+    ps = ("Get-CimInstance Win32_VideoController | "
+          "Select-Object Name,DriverVersion,"
+          "AdapterRAM,VideoProcessor | Format-List")
+    rc, out = run_capture("powershell",
+                          ["-NoProfile", "-Command", ps],
+                          60)
+    body = (out or "").strip()
+    if rc is None or not body or body.startswith("ERROR"):
+        return [], ("unavailable (rc=%s): %s"
+                    % (rc, body[:200] if body
+                       else "no output"))
+    return [ln.rstrip() for ln in body.splitlines()
+            if ln.strip()], "ok"
+
+
+def igpu_name_candidates(adapters, cim_lines):
+    """INVENTORY ONLY (B2 fix): adapter names
+    carrying NONE of the discrete needles,
+    returned verbatim as evidence. This list is
+    NEVER by itself a match basis for earning a
+    number -- the basis is the torch gfx1036 name
+    alone, or a positively identified integrated
+    name (see positively_identified_igpu_names)."""
+    names = []
+    for a in adapters:
+        n = a.get("name") or ""
+        if n and not any(d in n for d in DISCRETE_NEEDLES):
+            names.append(n)
+    for ln in cim_lines:
+        if ln.startswith("Name") and ":" in ln:
+            n = ln.split(":", 1)[1].strip()
+            if n and not any(d in n
+                             for d in DISCRETE_NEEDLES) \
+                    and n not in names:
+                names.append(n)
+    return names
+
+
+def integrated_positive_reason(name):
+    """POSITIVE identification that an OS adapter
+    name is the integrated / integrated-class GPU
+    (B2 fix). Returns a reason string, or None.
+    Merely lacking a discrete needle is NEVER
+    enough. Positive evidence, stated here:
+      * the name explicitly says 'integrated'; or
+      * AMD integrated naming: the name contains
+        'radeon' + 'graphics' with NO 'rx' model
+        token and NO 3-4 digit model number --
+        AMD names its integrated GPUs generically
+        ('AMD Radeon(TM) Graphics' / 'AMD Radeon
+        Graphics'), while its discrete cards carry
+        an RX / model-number designation (e.g.
+        'Radeon RX 5700 XT'); or
+      * Intel integrated naming: 'uhd graphics' or
+        'iris' + 'graphics' (Intel's integrated
+        product lines; Intel discrete uses 'arc').
+    A discrete needle anywhere rejects outright."""
+    n = (name or "").strip()
+    low = n.lower()
+    if not low:
+        return None
+    if any(d in n for d in DISCRETE_NEEDLES):
+        return None
+    if "integrated" in low:
+        return ("name explicitly identifies the "
+                "adapter as integrated: %r" % n)
+    if "radeon" in low and "graphics" in low \
+            and not re.search(r"\brx\b", low) \
+            and not re.search(r"\b[0-9]{3,4}\b", low):
+        return ("generic 'Radeon Graphics' "
+                "integrated-class naming with no RX "
+                "or model-number discrete designation: "
+                "%r" % n)
+    if "uhd graphics" in low \
+            or ("iris" in low and "graphics" in low):
+        return ("Intel UHD/Iris integrated-class "
+                "naming: %r" % n)
+    return None
+
+
+def positively_identified_igpu_names(adapters,
+                                     cim_lines):
+    """The CIM/registry fallback match basis (B2
+    fix): ONLY adapter names positively identified
+    as integrated by integrated_positive_reason.
+    Returns (names, evidence_records). Every
+    inventoried adapter name is recorded in the
+    evidence, identified or not; unidentified
+    names are evidence only, never a match basis."""
+    inventory = igpu_name_candidates(adapters,
+                                     cim_lines)
+    # Also inventory discrete-named adapters so the
+    # record shows the full adapter set consulted.
+    all_names = list(inventory)
+    for a in adapters:
+        n = a.get("name") or ""
+        if n and n not in all_names:
+            all_names.append(n)
+    for ln in cim_lines:
+        if ln.startswith("Name") and ":" in ln:
+            n = ln.split(":", 1)[1].strip()
+            if n and n not in all_names:
+                all_names.append(n)
+    names = []
+    evidence = []
+    for n in all_names:
+        reason = integrated_positive_reason(n)
+        evidence.append({
+            "adapter_name": n,
+            "positively_identified_integrated":
+                reason is not None,
+            "positive_evidence": reason or (
+                "no positive integrated-class "
+                "evidence in this name; inventory "
+                "evidence only, never a match basis")})
+        if reason is not None and n not in names:
+            names.append(n)
+    return names, evidence
+
+
+def names_match(device_line_name, candidate_names):
+    """True if a --list-devices name matches one of
+    the candidate iGPU names: exact containment
+    either way, or a shared token run of at least
+    two distinctive words (e.g. 'Radeon Graphics').
+    Deliberately conservative: a single generic
+    word never matches."""
+    dl = (device_line_name or "").strip().lower()
+    if not dl:
+        return False
+    for cand in candidate_names:
+        c = (cand or "").strip().lower()
+        if not c:
+            continue
+        if c in dl or dl in c:
+            return True
+        ctoks = [t for t in re.split(r"[^a-z0-9]+", c)
+                 if len(t) >= 4]
+        dtoks = set(t for t in re.split(r"[^a-z0-9]+", dl)
+                    if len(t) >= 4)
+        shared = [t for t in ctoks if t in dtoks]
+        if len(shared) >= 2:
+            return True
+    return False
+
+
+def print_env_header(adapters, cim_lines, cim_detail):
+    log("=== ENVIRONMENT ===")
+    log("  os: %s" % platform.platform())
+    try:
+        log("  win32_ver: %s" % (platform.win32_ver(),))
+    except Exception as e:
+        log("  win32_ver: unavailable: %r" % (e,))
+    log("  python (parent, stdlib only): %s (%s)"
+        % (sys.version.split()[0], sys.executable))
+    log("  script (input file): %s (%s bytes)"
+        % (os.path.abspath(__file__),
+           file_size_or_none(__file__)))
+    log("  ROCm/torch versions are reported by the "
+        "probe child from inside each venv (the "
+        "parent never imports torch).")
+    log("  candidate venvs (existence only):")
+    for v in CANDIDATE_VENVS:
+        py = v / "Scripts" / "python.exe"
+        log("    venv: %s (present=%s, python=%s)"
+            % (v, v.is_dir(),
+               py if py.is_file() else "missing"))
+    log("  llama trees searched: %s"
+        % [str(t) for t in LLAMA_TREES])
+    log("  GGUF roots searched: %s"
+        % [str(t) for t in GGUF_ROOTS])
+    if adapters:
+        for a in adapters:
+            log("  driver (registry): %s | driver %s"
+                % (a["name"], a["driver"]))
+    else:
+        log("  driver (registry): no adapters read")
+    if cim_lines:
+        for ln in cim_lines:
+            log("  driver (CIM): %s" % ln)
+    else:
+        log("  driver (CIM): %s" % cim_detail)
+    log("  target GPU: the integrated GPU, arch "
+        "%s. Every arm verifies it BY NAME + arch "
+        "(ROCm) or BY NAME on the binary's own "
+        "device list (Vulkan) before measuring and "
+        "fails closed otherwise; indexes are never "
+        "assumed, and no discrete card's number is "
+        "ever credited to the iGPU." % TARGET_ARCH)
+    log("  prompts (input spec): correctness=%r; "
+        "timing=%s; n_predict=%d, greedy, seed=%d, "
+        "ctx=%d"
+        % (CORRECTNESS_PROMPT, PROMPTS, N_PREDICT,
+           SEED, CTX_SIZE))
+    log("  verdict bars (set before measuring): "
+        "seat viable iff verified + loaded + "
+        "correctness pass + median tg >= %g tok/s; "
+        "viable-but-slow iff the same but tg < %g; "
+        "else walled" % (VIABLE_TG_TOKS, VIABLE_TG_TOKS))
+    log("  run dir (the only writable location): %s"
+        % RUN_DIR)
+    return {"registry_adapters": adapters,
+            "cim_lines": cim_lines}
+
+
+# ---------------- GPU clock / power ----------------
+
+def find_smi_exes():
+    found = []
+    for v in CANDIDATE_VENVS:
+        for rel in (r"Lib\site-packages\_rocm_sdk_core"
+                    r"\bin\amdsmi.exe",
+                    r"Lib\site-packages\_rocm_sdk_core"
+                    r"\bin\rocm-smi.exe",
+                    r"Scripts\amdsmi.exe",
+                    r"Scripts\rocm-smi.exe"):
+            p = os.path.join(str(v), rel)
+            if os.path.exists(p):
+                found.append(p)
+    return found
+
+
+def log_gpu_state(tag):
+    log("--- GPU clock/power state (%s) ---" % tag)
+    exes = find_smi_exes()
+    if not exes:
+        msg = ("unavailable: no amdsmi/rocm-smi "
+               "executable found in the project venvs; "
+               "clock + power state cannot be sampled "
+               "on this run")
+        log("  GPU clock/power: %s" % msg)
+        return msg
+    captured = []
+    for exe in exes:
+        for sub in ("showclocks", "metric"):
+            rc, out = run_capture(exe, [sub], 60)
+            body = (out or "").strip()
+            log("  [%s %s rc=%s]" % (exe, sub, rc))
+            if body:
+                for ln in body.splitlines()[:40]:
+                    log("    %s" % ln.rstrip())
+                captured.append("%s %s" % (exe, sub))
+            else:
+                log("    (no output)")
+    if captured:
+        return "captured via " + "; ".join(captured)
+    msg = ("unavailable: amdsmi/rocm-smi executables "
+           "were found but produced no clock/power "
+           "output")
+    log("  GPU clock/power: %s" % msg)
+    return msg
+
+
+def sample_power_w():
+    """One UNATTRIBUTED system-level power sampling
+    attempt (B1 fix, branch 2). The smi output
+    carries no per-device section/scope that can
+    be tied to the gfx1036 device verified in this
+    run, and its first 'power' line may belong to
+    a discrete card, so a returned watt value is
+    NEVER an iGPU/arm power figure: callers keep
+    it only as clearly-labeled UNATTRIBUTED
+    evidence, and the arm's idle_w/load_w stay
+    'not-measured'. Returns (watts or None,
+    evidence string)."""
+    exes = find_smi_exes()
+    if not exes:
+        return None, ("not-measured: no amdsmi/"
+                      "rocm-smi executable found in "
+                      "the project venvs")
+    tried = []
+    for exe in exes[:4]:
+        for args in (["showpower"], ["metric"], []):
+            rc, out = run_capture(exe, args, 30)
+            body = out or ""
+            tried.append("%s %s rc=%s"
+                         % (exe, " ".join(args), rc))
+            if rc != 0:
+                continue
+            for ln in body.splitlines():
+                low = ln.lower()
+                if "power" not in low:
+                    continue
+                m = re.search(
+                    r"([0-9]+(?:\.[0-9]+)?)\s*w\b", low)
+                if m:
+                    return float(m.group(1)), (
+                        "UNATTRIBUTED system-level "
+                        "reading via %s %s: line %r "
+                        "(no per-device attribution to "
+                        "gfx1036; NOT an iGPU power "
+                        "figure)"
+                        % (exe, " ".join(args),
+                           ln.strip()[:160]))
+    return None, ("not-measured: sensor routes "
+                  "attempted (%s) but none returned "
+                  "a parseable power reading"
+                  % "; ".join(tried[:6]))
+
+
+def emit_result(summary):
+    """Emit RESULT_JSON; on serialise failure fall
+    back to a minimal line so this job never dies
+    silently. Clock/power fields are explicit
+    unavailable-with-reason strings, never None."""
+    summary.setdefault("ship", None)
+    summary.setdefault("catalog_entry", None)
+    summary.setdefault("catalog_candidate", None)
+    if not summary.get("gpu_state_start"):
+        summary["gpu_state_start"] = (
+            "unavailable: parent crashed before the "
+            "start GPU clock/power state could be "
+            "sampled")
+    if not summary.get("gpu_state_end"):
+        summary["gpu_state_end"] = (
+            "unavailable: end GPU clock/power state "
+            "not sampled")
+    try:
+        log("RESULT_JSON " + json.dumps(summary))
+        return
+    except Exception as e:
+        log("  emit_result: full summary failed to "
+            "serialise: %r" % (e,))
+    try:
+        log("RESULT_JSON " + json.dumps({
+            "item": "E6",
+            "status": "blocked",
+            "ship": None,
+            "catalog_entry": None,
+            "catalog_candidate": None,
+            "gpu_state_start":
+                summary.get("gpu_state_start")
+                or ("unavailable: parent crashed "
+                    "before the start GPU clock/power "
+                    "state could be sampled"),
+            "gpu_state_end":
+                summary.get("gpu_state_end")
+                or ("unavailable: end GPU clock/power "
+                    "state not sampled"),
+            "verdict": ("walled: RESULT_JSON serialise "
+                        "error in parent")}))
+    except Exception:
+        print("RESULT_JSON status=blocked "
+              "verdict=walled: emit_result failed",
+              flush=True)
+
+
+# ---------------- inventories ----------------
+
+def inventory_ggufs():
+    """Every on-disk GGUF under GGUF_ROOTS, with
+    sizes, sorted ascending by size. Bounded walk
+    (depth and count caps) so a huge cache cannot
+    stall the job past its soft deadline."""
+    found = []
+    searched = []
+    for root in GGUF_ROOTS:
+        searched.append({"root": str(root),
+                         "present": root.is_dir()})
+        if not root.is_dir():
+            continue
+        count = 0
+        for dirpath, dirnames, filenames in os.walk(
+                str(root)):
+            depth = len(Path(dirpath).relative_to(
+                root).parts) if Path(dirpath) != root else 0
+            if depth > 8:
+                dirnames[:] = []
+                continue
+            for fn in filenames:
+                if fn.lower().endswith(".gguf"):
+                    p = Path(dirpath) / fn
+                    found.append({
+                        "path": str(p), "name": fn,
+                        "bytes": file_size_or_none(p)})
+                    count += 1
+                    if count > 400:
+                        break
+            if count > 400:
+                break
+    found.sort(key=lambda d: (d["bytes"] is None,
+                              d["bytes"] or 0))
+    for f in found:
+        log("  GGUF: %s (%s bytes)"
+            % (f["path"], f["bytes"]))
+    return found, searched
+
+
+def select_model(ggufs):
+    """The mechanical selection rule from the
+    header. Returns (model_or_None, rule_string,
+    judgment_call_string)."""
+    if not ggufs:
+        return None, ("no GGUF found on disk in any "
+                      "searched root"), ""
+    tiny = [g for g in ggufs
+            if TINY_NAME_RE.search(g["name"].lower())]
+    if tiny:
+        return tiny[0], (
+            "smallest tiny-class GGUF by size among "
+            "%d tiny-class candidate(s)" % len(tiny)), ""
+    smallest = ggufs[0]
+    size_gb = (smallest["bytes"] or 0) / float(1024 ** 3)
+    if size_gb <= JUDGMENT_MAX_GB:
+        jc = ("JUDGMENT CALL: no tiny-class GGUF "
+              "(0.5B-2B in the file name) exists on "
+              "disk; the smallest present GGUF, %s "
+              "(%.2f GiB), is used as the seat model "
+              "stand-in. It is larger than the "
+              "Qwen3.5-0.8B class the question names, "
+              "so tok/s here UNDERSTATES what the "
+              "named tiny class would do; load and "
+              "viability findings still stand."
+              % (smallest["name"], size_gb))
+        return smallest, (
+            "no tiny-class GGUF present; smallest "
+            "on-disk GGUF within the %g GiB judgment "
+            "bound" % JUDGMENT_MAX_GB), jc
+    return None, (
+        "smallest on-disk GGUF is %s (%.2f GiB), "
+        "above the %g GiB judgment bound, and no "
+        "tiny-class GGUF exists; no larger model "
+        "is substituted silently"
+        % (smallest["name"], size_gb,
+           JUDGMENT_MAX_GB)), ""
+
+
+def inventory_llama_binaries():
+    """Bounded search of LLAMA_TREES for llama-cli
+    executables. Returns a list of paths (deduped,
+    fork tree first). llama-server executables are
+    recorded as seen-but-unused: this job starts
+    no server, by design."""
+    hits = []
+    seen_servers = []
+    searched = []
+    for tree in LLAMA_TREES:
+        searched.append({"tree": str(tree),
+                         "present": tree.is_dir()})
+        if not tree.is_dir():
+            continue
+        top = tree / "llama-cli.exe"
+        if top.is_file():
+            hits.append(top)
+        srv = tree / "llama-server.exe"
+        if srv.is_file():
+            seen_servers.append(str(srv))
+        count = 0
+        for p in tree.rglob("llama-cli.exe"):
+            if p not in hits:
+                hits.append(p)
+            count += 1
+            if count > 40:
+                break
+    log("  llama-cli candidates: %s"
+        % [str(h) for h in hits])
+    if seen_servers:
+        log("  llama-server executables seen but "
+            "NOT used (this job starts no server): %s"
+            % seen_servers)
+    return hits, searched, seen_servers
+
+
+def parse_device_lines(out):
+    """Parse --list-devices output into records:
+    {id, backend, name, raw}. Handles the common
+    llama.cpp shapes, e.g.:
+      'Vulkan0: AMD Radeon Graphics (12345 MiB)'
+      '  ROCm0: AMD Radeon Graphics, 12345 MiB'
+      'ggml_vulkan: Vulkan0 ...'
+    A line counts only if it carries an explicit
+    backend token (Vulkan / ROCm / HIP / CUDA) AND
+    an id token; anything else is kept as raw
+    evidence by the caller, never as a device."""
+    recs = []
+    for raw in (out or "").splitlines():
+        ln = raw.strip()
+        m = re.search(
+            r"(Vulkan|ROCm|HIP|CUDA)\s*([0-9]+)\s*[:\]]?\s*(.*)",
+            ln)
+        if not m:
+            continue
+        backend = m.group(1)
+        dev_id = "%s%s" % (backend, m.group(2))
+        rest = (m.group(3) or "").strip(" :,-")
+        name = rest
+        # Trim trailing parenthetical / memory info.
+        name = re.split(r"\(|,", name)[0].strip()
+        recs.append({"id": dev_id, "backend": backend,
+                     "name": name, "raw": ln})
+    return recs
+
+
+def help_has_device_flag(exe):
+    rc, out = run_capture(exe, ["--help"],
+                          HELP_TIMEOUT_S,
+                          cwd=exe.parent)
+    body = out or ""
+    has_dev = ("--device" in body)
+    has_ngl = ("--gpu-layers" in body
+               or "-ngl" in body)
+    return {"rc": rc, "has_device_flag": has_dev,
+            "has_ngl": has_ngl,
+            "help_excerpt": body[:600]}
+
+
+# ---------------- torch probe child ----------------
+# Runs INSIDE a candidate venv (torch available).
+# Enumerates every HIP device BY NAME + arch and
+# reports whether gfx1036 is among them, and under
+# what name. It computes NOTHING: enumeration is
+# evidence for the ROCm arm's name matching, and
+# the generation route still has to verify on its
+# own --list-devices. NOTE: embedded verbatim as
+# PROBE_CODE; it must never contain a
+# triple-single-quote sequence or a
+# triple-double-quote sequence.
+
+PROBE_CODE = r'''
+import json
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+
+def main():
+    out_path = sys.argv[1]
+    rec = {"status": "not-run", "devices": []}
+    try:
+        import torch
+    except Exception as e:
+        rec["status"] = "import-error"
+        rec["error"] = "%r" % (e,)
+        with open(out_path, "w", encoding="utf-8") as f:
+            json.dump(rec, f, indent=1)
+        print("PROBE-RESULT " + json.dumps(
+            {"status": "import-error"}), flush=True)
+        return 0
+    rec["torch_version"] = torch.__version__
+    try:
+        rec["hip_version"] = torch.version.hip
+    except Exception:
+        rec["hip_version"] = "unavailable"
+    try:
+        rec["cuda_available"] = bool(
+            torch.cuda.is_available())
+    except Exception as e:
+        rec["cuda_available"] = False
+        rec["error"] = "%r" % (e,)
+    if rec.get("cuda_available"):
+        for i in range(torch.cuda.device_count()):
+            p = torch.cuda.get_device_properties(i)
+            arch = getattr(p, "gcnArchName", "") or ""
+            rec["devices"].append({
+                "index": i, "name": p.name,
+                "arch": arch,
+                "arch_base": arch.split(":")[0],
+                "total_bytes": int(p.total_memory)})
+            print("  device %d: %s arch %s"
+                  % (i, p.name, arch), flush=True)
+        rec["status"] = "enumerated"
+    else:
+        rec["status"] = "no-device"
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(rec, f, indent=1)
+    print("PROBE-RESULT " + json.dumps(
+        {"status": rec["status"],
+         "devices": len(rec["devices"])}), flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+'''
+
+
+def probe_venvs(run_dir):
+    """Run the probe child in each candidate venv
+    via subprocess.run only. Returns (records,
+    igpu_torch_name_or_None): the name torch gives
+    the gfx1036 device in the first venv that
+    enumerates it."""
+    records = []
+    igpu_name = None
+    for v in CANDIDATE_VENVS:
+        py = v / "Scripts" / "python.exe"
+        rec = {"venv": str(v), "python": str(py),
+               "python_present": py.is_file()}
+        if not py.is_file():
+            rec["status"] = "venv-missing"
+            records.append(rec)
+            log("  probe %s: venv python missing" % v)
+            continue
+        # A single shared child copy serves every
+        # venv; only the interpreter differs.
+        child = run_dir / "igpu_torch_probe.py"
+        child.write_text(PROBE_CODE, encoding="utf-8")
+        out_json = run_dir / ("probe-%s.json"
+                              % (abs(hash(str(v))) % 100000))
+        rc, out = run_capture(
+            py, [child, out_json], PROBE_TIMEOUT_S,
+            cwd=run_dir)
+        for ln in (out or "").splitlines():
+            log("  [probe %s] %s" % (v.name, ln))
+        rec["rc"] = rc
+        try:
+            data = json.loads(Path(out_json).read_text(
+                encoding="utf-8"))
+            rec.update(data)
+        except Exception as e:
+            rec["status"] = "record-unreadable"
+            rec["error"] = "%r" % (e,)
+        records.append(rec)
+        for d in rec.get("devices") or []:
+            if d.get("arch_base") == TARGET_ARCH \
+                    and igpu_name is None:
+                igpu_name = d.get("name")
+        log("  probe %s: status=%s devices=%s"
+            % (v, rec.get("status"),
+               len(rec.get("devices") or [])))
+    return records, igpu_name
+
+
+# ---------------- generation ----------------
+
+def extract_generated_text(out, prompt):
+    """Best-effort extraction of the generated
+    text from llama-cli output: the text after the
+    prompt echo, before timing / log lines. The
+    correctness gate compares two runs extracted
+    the same way, so a systematic extraction quirk
+    cannot fake determinism out of differing raw
+    logs -- timing lines are stripped first
+    precisely so run-to-run timing noise never
+    enters the comparison."""
+    body = out or ""
+    lines = []
+    for ln in body.splitlines():
+        low = ln.lower()
+        if "llama_perf" in low or "eval time" in low \
+                or "prompt eval time" in low \
+                or "total time" in low \
+                or "tokens per second" in low:
+            continue
+        if ln.startswith("build:") \
+                or ln.startswith("main:") \
+                or ln.startswith("llama_") \
+                or ln.startswith("ggml_") \
+                or ln.startswith("system_info"):
+            continue
+        lines.append(ln)
+    text = "\n".join(lines)
+    idx = text.rfind(prompt)
+    if idx >= 0:
+        text = text[idx + len(prompt):]
+    # Drop a trailing end-of-turn marker if present.
+    for marker in ("[end of text]", "<|im_end|>",
+                   "<|endoftext|>"):
+        if marker in text:
+            text = text.split(marker)[0]
+    return text.strip()
+
+
+def parse_eval_toks(out):
+    """llama-cli's own eval rate, when printed:
+    'eval time = ... ms / N runs (... tokens per
+    second)'. Returns (toks_or_None, evidence)."""
+    for ln in (out or "").splitlines():
+        low = ln.lower()
+        if "eval time" in low and "prompt" not in low:
+            m = re.search(
+                r"([0-9]+(?:\.[0-9]+)?)\s*tokens per second",
+                low)
+            if m:
+                return float(m.group(1)), ln.strip()[:200]
+            m = re.search(
+                r"eval time\s*=\s*([0-9.]+)\s*ms\s*/\s*"
+                r"([0-9]+)\s*runs", low)
+            if m and float(m.group(1)) > 0:
+                toks = int(m.group(2)) / (
+                    float(m.group(1)) / 1000.0)
+                return toks, ln.strip()[:200]
+    return None, ""
+
+
+def parse_generated_token_count(out):
+    """The ACTUAL number of tokens llama-cli
+    generated, from its own perf/output lines
+    (B4 fix). llama-cli stops early on EOS, so
+    the requested n_predict is never assumed.
+    Sources, in order: the 'eval time = ... ms /
+    N runs' perf line (N is the number of eval
+    steps, i.e. generated tokens); an explicit
+    'N tokens generated' / 'generated N tokens'
+    line. Returns (count_or_None, evidence)."""
+    for ln in (out or "").splitlines():
+        low = ln.lower()
+        if "eval time" in low and "prompt" not in low:
+            m = re.search(
+                r"eval time\s*=\s*[0-9.]+\s*ms\s*/\s*"
+                r"([0-9]+)\s*runs", low)
+            if m:
+                return int(m.group(1)), ln.strip()[:200]
+    for ln in (out or "").splitlines():
+        low = ln.lower()
+        m = re.search(
+            r"([0-9]+)\s+tokens?\s+generated", low) \
+            or re.search(
+                r"generated\s+([0-9]+)\s+tokens?", low)
+        if m:
+            return int(m.group(1)), ln.strip()[:200]
+    return None, ""
+
+
+def run_generation(exe, dev_id, model_path, prompt,
+                   n_predict):
+    """One one-shot llama-cli generation via
+    subprocess.run. All layers offloaded to the
+    pinned device id; greedy; fixed seed. Returns
+    a record dict (never raises)."""
+    args = ["-m", str(model_path),
+            "-p", prompt,
+            "-n", str(n_predict),
+            "--temp", "0", "--seed", str(SEED),
+            "-c", str(CTX_SIZE),
+            "--device", dev_id,
+            "-ngl", "99",
+            "--no-display-prompt"]
+    t0 = time.time()
+    rc, out = run_capture(exe, args, GEN_TIMEOUT_S,
+                          cwd=exe.parent)
+    wall = time.time() - t0
+    text = extract_generated_text(out, prompt)
+    toks, toks_ev = parse_eval_toks(out)
+    method = ""
+    rate = None
+    gen_count, gen_ev = parse_generated_token_count(out)
+    upper_bound = None
+    if toks is not None:
+        rate = toks
+        method = ("binary-reported eval rate: %s"
+                  % toks_ev)
+    elif rc == 0 and wall > 0 and text:
+        # Fallback (B4 fix): use the ACTUAL
+        # generated-token count parsed from the
+        # binary's perf/output lines, never the
+        # requested budget -- llama-cli stops
+        # early on EOS. Actual/wall includes load
+        # time, so it genuinely lower-bounds the
+        # generation-only rate: a true floor.
+        if gen_count is not None and gen_count > 0:
+            rate = gen_count / wall
+            method = ("wall-clock floor (actual "
+                      "generated tokens %d / wall "
+                      "incl. load; count parsed from "
+                      "the binary's perf line: %s); "
+                      "the binary printed no parseable "
+                      "eval rate" % (gen_count, gen_ev))
+        else:
+            # Actual count undeterminable: the
+            # budget/wall figure assumes all
+            # n_predict tokens ran, so it can only
+            # OVERSTATE the rate. It is recorded as
+            # an upper-bound estimate, evidence
+            # only: tg_toks stays None, so it is
+            # excluded from the median and verdict.
+            upper_bound = n_predict / wall
+            method = ("wall-clock UPPER-BOUND "
+                      "estimate (n_predict / wall "
+                      "incl. load = %.4f tok/s), "
+                      "evidence only and EXCLUDED "
+                      "from the median and the "
+                      "verdict: the actual generated-"
+                      "token count could not be "
+                      "determined from the binary's "
+                      "output, and llama-cli may stop "
+                      "early on EOS" % upper_bound)
+    return {"rc": rc, "wall_s": round(wall, 3),
+            "text": text, "tg_toks": rate,
+            "rate_method": method,
+            "generated_tokens": gen_count,
+            "generated_tokens_evidence": gen_ev,
+            "fallback_upper_bound_toks": upper_bound,
+            "output_tail": (out or "")[-1200:]}
+
+
+def measure_arm(arm_name, exe, dev_rec, model):
+    """Correctness gate first, then the timed
+    prompts, for ONE already-verified arm. Returns
+    the arm record with a mechanical verdict."""
+    rec = {"arm": arm_name, "binary": str(exe),
+           "device": dev_rec, "model": model["path"],
+           "correctness": {}, "timings": [],
+           "power": {"idle_w": "not-measured",
+                     "load_w": "not-measured",
+                     "note": ("power not-measured "
+                              "for this arm (B1 "
+                              "branch 2): no sensor "
+                              "route can tie a "
+                              "reading to gfx1036; "
+                              "see the UNATTRIBUTED "
+                              "samples if any were "
+                              "taken")},
+           "verdict": "walled",
+           "verdict_reason": ""}
+    log("--- arm %s: correctness gate (greedy, "
+        "twice, prompt %r) ---"
+        % (arm_name, CORRECTNESS_PROMPT))
+    # B1 fix (branch 2): the sensor route cannot
+    # tie a reading to the gfx1036 device verified
+    # in this run, so this sample is kept only as
+    # UNATTRIBUTED evidence; it is never published
+    # as this arm's idle/load power.
+    idle_w, idle_ev = sample_power_w()
+    rec["power"]["unattributed_idle_sample"] = {
+        "watts": idle_w, "evidence": idle_ev,
+        "attribution": ("UNATTRIBUTED system-level "
+                        "evidence only; not the "
+                        "iGPU seat's power figure")}
+    runs = []
+    for k in (1, 2):
+        if deadline_hit():
+            rec["verdict_reason"] = (
+                "soft deadline hit during the "
+                "correctness gate")
+            return rec
+        r = run_generation(exe, dev_rec["id"],
+                           model["path"],
+                           CORRECTNESS_PROMPT, 32)
+        runs.append(r)
+        log("  correctness run %d: rc=%s wall=%ss "
+            "text=%r" % (k, r["rc"], r["wall_s"],
+                         (r["text"] or "")[:120]))
+    load_ok = all(r["rc"] == 0 for r in runs)
+    nonempty = all(bool(r["text"]) for r in runs)
+    deterministic = (len(runs) == 2
+                     and runs[0]["text"] == runs[1]["text"]
+                     and nonempty)
+    rec["load_success"] = bool(load_ok and nonempty)
+    rec["correctness"] = {
+        "pass": bool(load_ok and deterministic),
+        "load_ok_both_runs": load_ok,
+        "nonempty_both_runs": nonempty,
+        "deterministic": bool(deterministic),
+        "run_texts": [r["text"] for r in runs],
+        "run_rcs": [r["rc"] for r in runs],
+        "run_wall_s": [r["wall_s"] for r in runs]}
+    if not rec["correctness"]["pass"]:
+        rec["verdict_reason"] = (
+            "correctness gate failed (load_ok=%s, "
+            "nonempty=%s, deterministic=%s); timed "
+            "numbers are withheld for this arm"
+            % (load_ok, nonempty, deterministic))
+        rec["withheld"] = (
+            "no timed runs were attempted after the "
+            "failed gate")
+        log("  arm %s: correctness gate FAIL -- %s"
+            % (arm_name, rec["verdict_reason"]))
+        return rec
+    log("  arm %s: correctness gate PASS" % arm_name)
+    rates = []
+    for i, prompt in enumerate(PROMPTS):
+        if deadline_hit():
+            rec["verdict_reason"] = (
+                "soft deadline hit during the timed "
+                "prompts after %d of %d completed"
+                % (i, len(PROMPTS)))
+            return rec
+        progress(6 + i, TOTAL_STAGES,
+                 "%s-timing-%d" % (arm_name, i + 1))
+        r = run_generation(exe, dev_rec["id"],
+                           model["path"], prompt,
+                           N_PREDICT)
+        rec["timings"].append({
+            "prompt": prompt, "rc": r["rc"],
+            "wall_s": r["wall_s"],
+            "tg_toks": r["tg_toks"],
+            "rate_method": r["rate_method"],
+            "generated_tokens": r.get(
+                "generated_tokens"),
+            "fallback_upper_bound_toks": r.get(
+                "fallback_upper_bound_toks"),
+            "text_excerpt": (r["text"] or "")[:200]})
+        log("  timing %d: rc=%s tg=%s (%s)"
+            % (i + 1, r["rc"], r["tg_toks"],
+               r["rate_method"]))
+        if r["rc"] == 0 and r["tg_toks"]:
+            rates.append(r["tg_toks"])
+    # B1 fix (branch 2): this second sample is
+    # taken after the timed runs finish, so it is
+    # not even a during-generation sample; like
+    # the first, it is UNATTRIBUTED evidence only.
+    load_w, load_ev = sample_power_w()
+    rec["power"]["unattributed_post_run_sample"] = {
+        "watts": load_w, "evidence": load_ev,
+        "attribution": ("UNATTRIBUTED system-level "
+                        "evidence only, sampled "
+                        "after the timed runs (not "
+                        "during generation); not the "
+                        "iGPU seat's power figure")}
+    rec["power"]["idle_w"] = "not-measured"
+    rec["power"]["load_w"] = "not-measured"
+    rec["power"]["note"] = (
+        "power not-measured for this arm: the "
+        "available amdsmi/rocm-smi sensor route "
+        "cannot tie a reading to the gfx1036 "
+        "device verified in this run (its lines "
+        "carry no per-device attribution usable "
+        "here, and a line may belong to a discrete "
+        "card), so no watt value is published as "
+        "the iGPU seat's idle/load power; the "
+        "sensor values are kept only as the "
+        "clearly-labeled UNATTRIBUTED samples "
+        "above")
+    if len(rates) != len(PROMPTS):
+        rec["verdict_reason"] = (
+            "only %d of %d timed prompts produced a "
+            "rate; the arm does not earn a speed "
+            "verdict on partial data"
+            % (len(rates), len(PROMPTS)))
+        return rec
+    rates_sorted = sorted(rates)
+    median = rates_sorted[len(rates_sorted) // 2]
+    rec["median_tg_toks"] = median
+    rec["rates"] = rates
+    if median >= VIABLE_TG_TOKS:
+        rec["verdict"] = "seat viable"
+        rec["verdict_reason"] = (
+            "verified route, load success, "
+            "correctness pass, median tg %.2f tok/s "
+            ">= the %g tok/s bar stated in the header"
+            % (median, VIABLE_TG_TOKS))
+    else:
+        rec["verdict"] = "viable-but-slow"
+        rec["verdict_reason"] = (
+            "verified route, load success, "
+            "correctness pass, but median tg %.2f "
+            "tok/s < the %g tok/s bar stated in the "
+            "header" % (median, VIABLE_TG_TOKS))
+    log("  arm %s verdict: %s (%s)"
+        % (arm_name, rec["verdict"],
+           rec["verdict_reason"]))
+    return rec
+
+
+def not_run_arm(arm_name, reason, searched):
+    log("  arm %s: NOT-RUN -- %s" % (arm_name, reason))
+    return {"arm": arm_name, "verdict": "walled",
+            "verdict_reason": reason,
+            "searched": searched,
+            "correctness": {},
+            "timings": [],
+            "power": {"idle_w": "not-measured",
+                      "load_w": "not-measured",
+                      "note": ("arm not-run; no power "
+                               "sampling attempted "
+                               "for this arm")}}
+
+
+def find_arm_route(arm_name, binaries, want_backend,
+                   candidate_names):
+    """Verify ONE arm's route. want_backend is
+    'Vulkan' or 'ROCm'. Returns (exe, dev_rec,
+    evidence_list) or (None, None, evidence_list).
+    A binary verifies only if: its --list-devices
+    carries a line on the wanted backend naming
+    the iGPU (names_match against candidate_names)
+    with NO discrete needle on that line, AND its
+    --help shows a device-selection flag."""
+    evidence = []
+    for exe in binaries:
+        entry = {"binary": str(exe)}
+        rc, out = run_capture(exe, ["--list-devices"],
+                              LISTDEV_TIMEOUT_S,
+                              cwd=exe.parent)
+        entry["list_devices_rc"] = rc
+        entry["list_devices_output"] = (out or "")[:2000]
+        recs = parse_device_lines(out)
+        entry["parsed_devices"] = recs
+        match = None
+        for r in recs:
+            if want_backend == "Vulkan" \
+                    and r["backend"] != "Vulkan":
+                continue
+            if want_backend == "ROCm" \
+                    and r["backend"] not in ("ROCm", "HIP"):
+                continue
+            if any(d in r["name"]
+                   for d in DISCRETE_NEEDLES):
+                entry.setdefault("rejected_lines", []).append(
+                    "discrete needle on line: %s" % r["raw"])
+                continue
+            if names_match(r["name"], candidate_names):
+                match = r
+                break
+        if match is None:
+            entry["outcome"] = (
+                "no %s device line naming the iGPU "
+                "in this binary's --list-devices"
+                % want_backend)
+            evidence.append(entry)
+            log("  route check %s (%s): %s"
+                % (exe, want_backend, entry["outcome"]))
+            continue
+        helpinfo = help_has_device_flag(exe)
+        entry["help"] = helpinfo
+        if not helpinfo["has_device_flag"]:
+            entry["outcome"] = (
+                "device line matched (%s) but --help "
+                "shows no --device flag to pin it; "
+                "refusing to run unpinned"
+                % match["raw"])
+            evidence.append(entry)
+            log("  route check %s (%s): %s"
+                % (exe, want_backend, entry["outcome"]))
+            continue
+        entry["outcome"] = "verified"
+        entry["device"] = match
+        evidence.append(entry)
+        log("  route VERIFIED for %s arm: %s -> %s"
+            % (arm_name, exe, match["raw"]))
+        return exe, match, evidence
+    return None, None, evidence
+
+
+# ---------------- parent main ----------------
+
+def main():
+    global GPU_STATE_START
+    log("=== iGPU INFERENCE SEAT: integrated GPU "
+        "(%s) -- item E6, off-label, dual-stack ==="
+        % TARGET_ARCH)
+    log("  Question: can the iGPU serve as a "
+        "dedicated always-on seat for a tiny model "
+        "(wake-word / routing / triage class)? Both "
+        "stacks (ROCm/HIP and Vulkan) are tried in "
+        "one job, each independently route-verified; "
+        "verdict bars are stated in the file header "
+        "before any measurement.")
+    progress(0, TOTAL_STAGES, "start")
+    summary = {"item": "E6", "status": "not-run",
+               "verdict": "not-run",
+               "target_arch": TARGET_ARCH,
+               "gpu_state_start": GPU_STATE_START,
+               "gpu_state_end": ("unavailable: GPU "
+                                 "clock/power end "
+                                 "sample not taken yet"),
+               "lm_gate": "",
+               "model": {},
+               "model_rule": "",
+               "judgment_call": "",
+               "rocm_arm": {},
+               "vulkan_arm": {},
+               "ship": None,
+               "catalog_entry": None,
+               "catalog_candidate": None}
+
+    def finish(status, verdict):
+        summary["status"] = status
+        summary["verdict"] = verdict
+        summary["gpu_state_start"] = GPU_STATE_START
+        summary["gpu_state_end"] = log_gpu_state("end")
+        summary["run_dir"] = str(RUN_DIR)
+        emit_result(summary)
+        progress(TOTAL_STAGES, TOTAL_STAGES, "done")
+        log("=== iGPU INFERENCE SEAT DONE ===")
+        return 0
+
+    # ---- stage 1: LM Studio gate (fail-closed) ----
+    lm_status, lm_detail = lm_loaded_models()
+    summary["lm_gate"] = "%s: %s" % (lm_status, lm_detail)
+    if lm_status != "clear":
+        verdict = ("walled: LM Studio gate: %s: %s"
+                   % (lm_status, lm_detail))
+        log("ABORT: %s" % verdict)
+        summary["gpu_state_start"] = (
+            "unavailable: run aborted at the LM "
+            "Studio gate before GPU state sampling")
+        summary["gpu_state_end"] = (
+            "unavailable: run aborted at the LM "
+            "Studio gate before GPU state sampling")
+        summary["status"] = ("aborted"
+                             if lm_status == "loaded"
+                             else "blocked")
+        summary["verdict"] = verdict
+        emit_result(summary)
+        return 0
+    log("  LM Studio gate: clear (no model loaded)")
+    progress(1, TOTAL_STAGES, "lm-gate-clear")
+
+    # ---- stage 2: env header + GPU state start ----
+    adapters = registry_display_adapters()
+    cim_lines, cim_detail = driver_via_cim()
+    env = print_env_header(adapters, cim_lines,
+                           cim_detail)
+    summary["environment"] = env
+    GPU_STATE_START = log_gpu_state("start")
+    summary["gpu_state_start"] = GPU_STATE_START
+    progress(2, TOTAL_STAGES, "env-header-done")
+
+    try:
+        RUN_DIR.mkdir(parents=True, exist_ok=True)
+    except Exception as e:
+        return finish(
+            "blocked",
+            "walled: cannot create run dir %s: %r"
+            % (RUN_DIR, e))
+
+    if deadline_hit():
+        return finish(
+            "blocked",
+            "walled: soft deadline (%ds) hit before "
+            "any inventory ran" % SOFT_DEADLINE_S)
+
+    # ---- stage 3: inventories + model selection ----
+    log("--- GGUF inventory ---")
+    ggufs, gguf_searched = inventory_ggufs()
+    summary["gguf_inventory"] = ggufs
+    summary["gguf_roots_searched"] = gguf_searched
+    model, rule, judgment = select_model(ggufs)
+    summary["model_rule"] = rule
+    summary["judgment_call"] = judgment
+    if judgment:
+        log("  %s" % judgment)
+    if model is not None:
+        summary["model"] = model
+        log("  model selected: %s (%s bytes) -- %s"
+            % (model["path"], model["bytes"], rule))
+    else:
+        log("  model selection: NONE -- %s" % rule)
+    log("--- llama binary inventory ---")
+    binaries, trees_searched, servers_seen = \
+        inventory_llama_binaries()
+    summary["llama_trees_searched"] = trees_searched
+    summary["llama_servers_seen_unused"] = servers_seen
+    progress(3, TOTAL_STAGES, "inventory-done")
+
+    # ---- stage 4: torch probe (ROCm evidence) ----
+    log("--- torch probe: enumerate gfx1036 ---")
+    probe_records, torch_igpu_name = probe_venvs(RUN_DIR)
+    summary["torch_probes"] = probe_records
+    log("  torch-seen iGPU name: %s" % torch_igpu_name)
+    progress(4, TOTAL_STAGES, "torch-probe-done")
+
+    # Match basis for --list-devices (B2 fix):
+    # when a torch-probe gfx1036 name exists it is
+    # the SOLE basis for earning any number. Only
+    # with no torch name may the CIM/registry
+    # fallback serve, and then only names
+    # POSITIVELY identified as the integrated
+    # adapter. All inventoried adapter names are
+    # recorded as evidence either way.
+    inventory_names = igpu_name_candidates(
+        adapters, cim_lines)
+    positive_names, positive_evidence = \
+        positively_identified_igpu_names(
+            adapters, cim_lines)
+    if torch_igpu_name:
+        candidate_names = [torch_igpu_name]
+        name_basis = ("torch-probe gfx1036 name "
+                      "(sole match basis): %r"
+                      % torch_igpu_name)
+    elif positive_names:
+        candidate_names = list(positive_names)
+        name_basis = ("no torch gfx1036 name; "
+                      "CIM/registry fallback basis = "
+                      "adapter(s) positively "
+                      "identified as integrated: %s"
+                      % positive_names)
+    else:
+        candidate_names = []
+        name_basis = ("no torch gfx1036 name and no "
+                      "CIM/registry adapter could be "
+                      "positively identified as the "
+                      "integrated GPU; failing closed "
+                      "(both arms walled below)")
+    summary["igpu_candidate_names"] = candidate_names
+    summary["igpu_name_basis"] = name_basis
+    summary["igpu_adapter_inventory_names"] = \
+        inventory_names
+    summary["igpu_positive_identification"] = \
+        positive_evidence
+    log("  iGPU name basis: %s" % name_basis)
+    log("  iGPU candidate names for device-list "
+        "matching: %s" % candidate_names)
+    log("  adapter names recorded as inventory "
+        "evidence only: %s" % inventory_names)
+
+    if model is None:
+        reason = ("model: %s" % rule)
+        summary["rocm_arm"] = not_run_arm(
+            "rocm", reason, {"gguf_roots": gguf_searched,
+                             "gguf_count": len(ggufs)})
+        summary["vulkan_arm"] = not_run_arm(
+            "vulkan", reason, {"gguf_roots": gguf_searched,
+                               "gguf_count": len(ggufs)})
+        return finish(
+            "done",
+            "walled: no usable on-disk tiny model "
+            "(%s); both arms not-run for the model "
+            "reason, with the GGUF inventory as "
+            "evidence" % rule)
+    if not candidate_names:
+        reason = ("the iGPU's name could not be "
+                  "positively established: no torch-"
+                  "probe gfx1036 name, and no "
+                  "registry/CIM adapter positively "
+                  "identified as the integrated GPU "
+                  "(see igpu_positive_identification "
+                  "in the record); failing closed "
+                  "rather than guessing a device name")
+        summary["rocm_arm"] = not_run_arm(
+            "rocm", reason, {"torch_probes": probe_records})
+        summary["vulkan_arm"] = not_run_arm(
+            "vulkan", reason, {"torch_probes": probe_records})
+        return finish(
+            "done",
+            "walled: %s; both arms not-run" % reason)
+    if not binaries:
+        reason = ("no llama-cli executable found in "
+                  "any searched tree, so neither stack "
+                  "has a generation route to verify")
+        searched = {"trees": trees_searched}
+        summary["rocm_arm"] = not_run_arm(
+            "rocm", reason, searched)
+        summary["vulkan_arm"] = not_run_arm(
+            "vulkan", reason, searched)
+        return finish(
+            "done",
+            "walled: %s; both arms not-run" % reason)
+
+    # ---- stage 5: ROCm/HIP arm ----
+    progress(5, TOTAL_STAGES, "rocm-route-check")
+    log("--- ROCm/HIP arm: route verification ---")
+    rocm_exe, rocm_dev, rocm_ev = find_arm_route(
+        "rocm", binaries, "ROCm", candidate_names)
+    if rocm_exe is None:
+        torch_note = (
+            "torch enumerated gfx1036 as %r in at "
+            "least one venv, but no ROCm llama-cli "
+            "route verified; torch enumeration alone "
+            "earns no generation number"
+            % torch_igpu_name) if torch_igpu_name else (
+            "no venv's torch enumerated gfx1036 "
+            "either (see torch_probes)")
+        summary["rocm_arm"] = not_run_arm(
+            "rocm",
+            "no verified ROCm/HIP generation route "
+            "to the iGPU. %s" % torch_note,
+            {"route_evidence": rocm_ev,
+             "torch_igpu_name": torch_igpu_name})
+    elif deadline_hit():
+        summary["rocm_arm"] = not_run_arm(
+            "rocm",
+            "soft deadline hit after route "
+            "verification, before measuring",
+            {"route_evidence": rocm_ev})
+    else:
+        arm = measure_arm("rocm", rocm_exe, rocm_dev,
+                          model)
+        arm["route_evidence"] = rocm_ev
+        arm["torch_igpu_name"] = torch_igpu_name
+        summary["rocm_arm"] = arm
+    progress(6, TOTAL_STAGES, "rocm-arm-done")
+
+    # ---- stage 6: Vulkan arm ----
+    log("--- Vulkan arm: route verification ---")
+    vk_exe, vk_dev, vk_ev = find_arm_route(
+        "vulkan", binaries, "Vulkan", candidate_names)
+    if vk_exe is None:
+        summary["vulkan_arm"] = not_run_arm(
+            "vulkan",
+            "no verified Vulkan generation route to "
+            "the iGPU: no binary's --list-devices "
+            "names the iGPU as a Vulkan device (see "
+            "the searched evidence)",
+            {"route_evidence": vk_ev})
+    elif deadline_hit():
+        summary["vulkan_arm"] = not_run_arm(
+            "vulkan",
+            "soft deadline hit after route "
+            "verification, before measuring",
+            {"route_evidence": vk_ev})
+    else:
+        arm = measure_arm("vulkan", vk_exe, vk_dev,
+                          model)
+        arm["route_evidence"] = vk_ev
+        summary["vulkan_arm"] = arm
+    progress(7, TOTAL_STAGES, "vulkan-arm-done")
+
+    # ---- overall verdict (mechanical) ----
+    verdicts = {}
+    for key in ("rocm_arm", "vulkan_arm"):
+        verdicts[key] = (summary.get(key) or {}).get(
+            "verdict", "walled")
+    if "seat viable" in verdicts.values():
+        which = [k for k, v in verdicts.items()
+                 if v == "seat viable"]
+        overall = (
+            "seat viable via %s: the iGPU (%s) can "
+            "hold an always-on tiny-model seat; "
+            "per-arm verdicts: rocm=%s, vulkan=%s"
+            % (", ".join(which), TARGET_ARCH,
+               verdicts["rocm_arm"],
+               verdicts["vulkan_arm"]))
+        status = "done"
+    elif "viable-but-slow" in verdicts.values():
+        which = [k for k, v in verdicts.items()
+                 if v == "viable-but-slow"]
+        overall = (
+            "viable-but-slow via %s: the iGPU seat "
+            "works but under the %g tok/s bar; "
+            "per-arm verdicts: rocm=%s, vulkan=%s"
+            % (", ".join(which), VIABLE_TG_TOKS,
+               verdicts["rocm_arm"],
+               verdicts["vulkan_arm"]))
+        status = "done"
+    else:
+        overall = (
+            "walled: neither stack earned the seat "
+            "on this run; rocm: %s; vulkan: %s"
+            % ((summary.get("rocm_arm") or {}).get(
+                   "verdict_reason", "not-run"),
+               (summary.get("vulkan_arm") or {}).get(
+                   "verdict_reason", "not-run")))
+        status = "done"
+    progress(8, TOTAL_STAGES, "verdict-done")
+    return finish(status, overall)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        try:
+            emit_result({
+                "item": "E6", "status": "blocked",
+                "verdict": ("walled: parent crashed "
+                            "with an unhandled "
+                            "exception (see job "
+                            "output traceback)"),
+                "gpu_state_start": GPU_STATE_START,
+                "gpu_state_end": (
+                    "unavailable: parent crashed "
+                    "before the end GPU clock/power "
+                    "state could be sampled")})
+        except Exception:
+            print("RESULT_JSON status=blocked "
+                  "verdict=walled: parent crash "
+                  "handler failed", flush=True)
+        sys.exit(0)
