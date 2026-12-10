@@ -1,0 +1,1346 @@
+# llama-cpp-build-rocm.py
+#
+# Joe Link job: RX 5700 XT (gfx1010 / RDNA1) rolling
+# queue, item 10 -- llama.cpp FROM-SOURCE BUILD,
+# ROCm/HIP backend.
+#
+# WHY: items 3b/3c are blocked on the lemonade-b1392
+# prebuilt llama.cpp, whose llama-speculative
+# access-violates (rc 3221225477) in its draft-mtp
+# init path even with a verified official MTP
+# sidecar. The pivot is a from-source upstream
+# llama.cpp build on Cory's PC. The toolchain check
+# (job 20261209-125346-llama-cpp-toolchain-check)
+# established: Vulkan build NOT READY (no Vulkan
+# SDK, no glslc/glslangValidator); ROCm build READY
+# (git 2.52.0, cmake present, Ninja 1.13.2 + Visual
+# Studio generator available, cl.exe/MSBuild
+# present, system hipcc on PATH whose --version
+# runs rc=0 with HIP 7.2.26024, 24 cores, D: has
+# 610 GB free), and NO existing llama.cpp checkout
+# in the searched locations.
+#
+# WHAT THIS JOB DOES (build + verify ONLY; it runs
+# no bench and no MTP test):
+#   Stage 0: fail-closed LM Studio gate (copied
+#     from mtp-sidecar-bench.py's fixed version),
+#     environment header, GPU clock/power sample.
+#   Stage 1: clone upstream llama.cpp
+#     (https://github.com/ggml-org/llama.cpp) with
+#     git --depth 1 into the NEW build area
+#     D:\YourProject\llama-cpp-build\src; record the
+#     exact commit (git rev-parse HEAD). If the
+#     folder already exists WITH a .git, verify its
+#     origin remote is that repo and REUSE it
+#     without pulling or overwriting (record the
+#     commit); if it exists WITHOUT a .git, fail
+#     closed -- nothing is deleted or overwritten.
+#   Stage 2: configure + build the HIP/ROCm backend
+#     with cmake: generator Ninja (verified present
+#     at runtime, else fail closed with the reason),
+#     -DGGML_HIP=ON, targets llama-cli,
+#     llama-speculative, llama-server, llama-bench,
+#     parallel -j with the CPU core count. The HIP
+#     architecture flag is NOT a guessed list: the
+#     gfx targets are derived from the display
+#     adapters present BY NAME (9070 XT -> gfx1201,
+#     5700 XT -> gfx1010) and whatever is passed is
+#     logged; CMAKE_HIP_ARCHITECTURES / offload-arch
+#     evidence is also read back from the configure
+#     output and CMakeCache.txt and recorded.
+#   Stage 3: verify the built binaries: each
+#     binary's --help must run rc=0; llama-cli
+#     --list-devices must name BOTH cards (9070 XT
+#     and 5700 XT) -- the device mapping is recorded
+#     by name, indexes are never assumed. The
+#     llama-speculative --help spellings for
+#     --spec-type / draft-mtp / --model-draft (and
+#     the other bench flags) are checked with
+#     token-boundary matching and RECORDED -- that
+#     record is the evidence the blocked MTP retry
+#     item (3b/3c) needs. The MTP bench itself is
+#     NOT run here.
+#
+# TIME BUDGETS: clone timeout 1200 s; configure
+# timeout 900 s; build timeout ~4200 s, further
+# capped so the build ends no later than the soft
+# overall deadline of 6000 s elapsed
+# (build_timeout = min(4200, 6000 - elapsed)).
+# That soft deadline is re-checked between
+# stages: after clone, after configure, and after
+# the build / before stage 3. If it is hit after
+# the build, verification is skipped and the
+# result reports partial-with-binaries instead.
+# The 6000 s cap reserves time past it for stage
+# 3 + finish under the 7200 s Joe Link agent hard
+# cap: stage 3 worst case is 300 s (4x --help at
+# 60 s + --list-devices at 60 s) and the end GPU
+# sample in finish() is aggregate-bounded to
+# 120 s (see log_gpu_state), so the worst case is
+# 6000 + 300 + 120 = 6420 s, leaving margin for
+# RESULT_JSON emission before 7200 s. If the
+# build times out, the result reports partial
+# progress honestly -- which target binaries exist
+# -- and never claims success.
+#
+# VERDICT: "built + verified" ONLY if all 4
+# binaries exist, every --help runs rc=0, and
+# --list-devices names both cards. Anything less is
+# reported as partial / not-built with the missing
+# piece named.
+#
+# House rules: subprocess.run ONLY (no Popen, no
+# kill/terminate anywhere; a timeout is
+# subprocess.run's own, applied only to children
+# this script spawned); argv-form; stdin DEVNULL
+# for every child; PROGRESS lines
+# (label/done/total/value); stdlib only; ASCII
+# only; RESULT_JSON on every exit path; writes
+# ONLY inside the build area on D: (the clone and
+# the cmake build tree) -- this script writes no
+# other files; no process killing; LM Studio /
+# Unsloth state is never touched (the gate is a
+# read-only check; nothing is unloaded); devices
+# are verified by name before any claim.
+import json
+import os
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+LM_BASE = "http://127.0.0.1:1298"
+
+REPO_URL = "https://github.com/ggml-org/llama.cpp"
+BUILD_ROOT = Path(r"D:\YourProject\llama-cpp-build")
+SRC_DIR = BUILD_ROOT / "src"
+BUILD_DIR = BUILD_ROOT / "build-rocm"
+
+TARGETS = ["llama-cli", "llama-speculative",
+           "llama-server", "llama-bench"]
+
+# Display-adapter name needle -> gfx arch. Used ONLY
+# to derive the HIP architecture flag from the
+# devices actually present on this PC (by name,
+# from the registry adapter list in the env header);
+# it is never passed for a card that is not present.
+ARCH_BY_CARD_NEEDLE = [("9070", "gfx1201"),
+                       ("5700", "gfx1010")]
+
+CLONE_TIMEOUT_S = 1200
+CONFIGURE_TIMEOUT_S = 900
+BUILD_TIMEOUT_S = 4200
+TOOL_TIMEOUT_S = 120
+HELP_TIMEOUT_S = 60
+# Soft overall deadline (elapsed s): the build is
+# capped to end by this bound (see TIME BUDGETS in
+# the header) and deadline_hit() is re-checked
+# between stages, including after the build /
+# before stage 3. 6000 + VERIFY_RESERVE_S +
+# GPU_STATE_BUDGET_S = 6420 s < the 7200 s agent
+# hard cap, so a build ending at the deadline
+# still leaves room for stage 3, the bounded end
+# GPU sample, and RESULT_JSON emission.
+SOFT_DEADLINE_S = 6000
+# Stage 3 worst case: 4x --help at HELP_TIMEOUT_S
+# plus one --list-devices at HELP_TIMEOUT_S.
+VERIFY_RESERVE_S = 5 * HELP_TIMEOUT_S
+# Aggregate bound for ONE log_gpu_state() call
+# (start or end sample): all of its subcommands
+# together may take at most this long, however
+# many smi executables are found.
+GPU_STATE_BUDGET_S = 120
+GPU_STATE_CMD_TIMEOUT_S = 60
+START = time.time()
+
+TOTAL_STEPS = 6  # gate, env, clone, configure,
+                 # build, verify
+
+# Candidate venvs (context for the ROCm/torch lines
+# of the env header; same list the toolchain check
+# used).
+BASE = Path(r"D:\YourProject\gpu-driver-research\windows")
+CANDIDATE_VENVS = [
+    BASE / "venv-rocm10",
+    BASE / "gfx1010-test" / "venv-gfx1010",
+    BASE / "igpu-test" / "venv-igpu",
+]
+
+# llama-speculative flag spellings stage 3 records
+# for the MTP retry item. Token-boundary matched
+# against the binary's own --help, never assumed.
+SPEC_FLAG_CANDIDATES = {
+    "spec_type": ["--spec-type"],
+    "spec_type_value_draft_mtp": ["draft-mtp"],
+    "model_draft_long": ["--model-draft"],
+    "model_draft_short": ["-md"],
+    "model": ["-m", "--model"],
+    "device": ["-dev", "--device"],
+    "device_draft": ["--device-draft", "-devd",
+                     "--draft-device",
+                     "--spec-draft-device",
+                     "--spec-device-draft"],
+    "n_predict": ["-n", "--n-predict", "--predict"],
+    "gpu_layers": ["-ngl", "--gpu-layers",
+                   "--n-gpu-layers"],
+    "ctx_size": ["-c", "--ctx-size"],
+    "split_mode": ["-sm", "--split-mode"],
+}
+
+
+def log(msg=""):
+    print(msg, flush=True)
+
+
+def progress(label, done, total, value):
+    print("PROGRESS label=%s done=%d total=%d value=%s"
+          % (label, done, total, value), flush=True)
+
+
+def elapsed():
+    return time.time() - START
+
+
+def deadline_hit():
+    return elapsed() > SOFT_DEADLINE_S
+
+
+def file_size_or_none(path):
+    try:
+        return Path(path).stat().st_size
+    except Exception:
+        return None
+
+
+# ---------------- subprocess helper ----------------
+
+def run_capture(exe, args, timeout_s, cwd=None):
+    """Run one child process this script spawned and
+    capture combined output. subprocess.run's timeout
+    applies only to that child -- nothing else on the
+    machine is ever touched. stdin is DEVNULL for
+    every child, so no child can block on console
+    input. Returns (rc, output); rc is None on
+    timeout or spawn error."""
+    try:
+        p = subprocess.run([str(exe)] + list(args),
+                           capture_output=True, text=True,
+                           stdin=subprocess.DEVNULL,
+                           timeout=timeout_s,
+                           cwd=str(cwd) if cwd else None)
+        return p.returncode, (p.stdout or "") + (p.stderr or "")
+    except subprocess.TimeoutExpired as e:
+        out = ""
+        if e.stdout:
+            out += e.stdout.decode("utf-8", "replace") \
+                if isinstance(e.stdout, bytes) else e.stdout
+        if e.stderr:
+            out += e.stderr.decode("utf-8", "replace") \
+                if isinstance(e.stderr, bytes) else e.stderr
+        return None, out + "\n[TIMEOUT after %ds]" % timeout_s
+    except Exception as e:
+        return None, "ERROR: %r" % (e,)
+
+
+def first_line(text, limit=300):
+    for ln in (text or "").splitlines():
+        if ln.strip():
+            return ln.strip()[:limit]
+    return ""
+
+
+def log_tail(out, n=40):
+    for line in (out or "").strip().splitlines()[-n:]:
+        log("    %s" % line.rstrip())
+
+
+def tail_text(out, n=4000):
+    text = out or ""
+    return text[-n:] if len(text) > n else text
+
+
+# ---------------- LM Studio gate ----------------
+# Copied from mtp-sidecar-bench.py's fixed version:
+# clear ONLY on a well-formed 200 listing no loaded
+# model, or a definitive connection-refused on
+# 127.0.0.1:1298; every other outcome is
+# "indeterminate" and callers MUST abort on it.
+
+def lm_loaded_models():
+    """Fail-closed LM Studio gate check.
+
+    Returns (status, detail) where status is one of:
+      "loaded"       -- positively established that a
+                        model is loaded; detail is the
+                        list of loaded model ids.
+      "clear"        -- positively established that no
+                        model is loaded (a well-formed
+                        response listing no loaded
+                        model, or LM Studio definitively
+                        not running; see below).
+      "indeterminate" -- the check cannot establish
+                        the state; detail is the reason.
+                        Callers MUST abort on this.
+
+    A connection-refused error on the LM Studio port
+    counts as "clear" (not running): LM Studio serves
+    its API from that exact loopback port, so a
+    refusal means no process is listening there at
+    all, hence no LM Studio model can be loaded and
+    competing for VRAM. Every other failure -- any
+    HTTP error status, a timeout, a malformed or
+    structurally unexpected response, or any other
+    exception -- is ambiguous (the server might be
+    running with a model loaded) and is therefore
+    "indeterminate", never "clear".
+    """
+    import errno
+    import socket
+    try:
+        req = urllib.request.Request(
+            LM_BASE + "/api/v0/models",
+            headers={"Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            status_code = getattr(r, "status", None)
+            if status_code is not None \
+                    and status_code != 200:
+                return "indeterminate", (
+                    "LM Studio API returned HTTP %s"
+                    % status_code)
+            raw = r.read().decode("utf-8")
+        data = json.loads(raw)
+        if not isinstance(data, dict) \
+                or not isinstance(data.get("data"), list):
+            return "indeterminate", (
+                "LM Studio API response malformed: "
+                "expected an object with a 'data' list")
+        loaded = []
+        for m in data["data"]:
+            if not isinstance(m, dict):
+                return "indeterminate", (
+                    "LM Studio API response malformed: "
+                    "model entry is not an object")
+            if m.get("state") == "loaded":
+                loaded.append(m.get("id"))
+        if loaded:
+            return "loaded", loaded
+        return "clear", []
+    except urllib.error.HTTPError as e:
+        # The server answered but with an error status:
+        # its model state is unknown, not "clear".
+        log("  LM Studio API check failed: %r" % (e,))
+        return "indeterminate", (
+            "LM Studio API HTTP error: %r" % (e,))
+    except urllib.error.URLError as e:
+        reason = getattr(e, "reason", None)
+        # Definitive connection-refused only: see the
+        # docstring justification above.
+        if isinstance(reason, ConnectionRefusedError) \
+                or getattr(reason, "errno", None) in (
+                    errno.ECONNREFUSED, 10061):
+            log("  LM Studio API unreachable "
+                "(connection refused): LM Studio is "
+                "not running on %s" % LM_BASE)
+            return "clear", []
+        log("  LM Studio API check failed: %r" % (e,))
+        return "indeterminate", (
+            "LM Studio API unreachable, state unknown: "
+            "%r" % (e,))
+    except (TimeoutError, socket.timeout) as e:
+        log("  LM Studio API check failed: %r" % (e,))
+        return "indeterminate", (
+            "LM Studio API timed out: %r" % (e,))
+    except Exception as e:
+        log("  LM Studio API check failed: %r" % (e,))
+        return "indeterminate", (
+            "LM Studio API check failed: %r" % (e,))
+
+
+# ---------------- environment header ----------------
+
+def registry_display_adapters():
+    adapters = []
+    try:
+        import winreg
+    except Exception as e:
+        log("  registry adapters: winreg unavailable: %r"
+            % (e,))
+        return adapters
+    try:
+        base = winreg.OpenKey(
+            winreg.HKEY_LOCAL_MACHINE,
+            r"SYSTEM\CurrentControlSet\Control\Class"
+            r"\{4d36e968-e325-11ce-bfc1-08002be10318}")
+    except Exception as e:
+        log("  registry adapters: class key unavailable: "
+            "%r" % (e,))
+        return adapters
+    i = 0
+    try:
+        while len(adapters) < 32:
+            try:
+                sub = winreg.EnumKey(base, i)
+            except OSError:
+                break
+            i += 1
+            try:
+                sk = winreg.OpenKey(base, sub)
+                try:
+                    desc = winreg.QueryValueEx(
+                        sk, "DriverDesc")[0]
+                    ver = winreg.QueryValueEx(
+                        sk, "DriverVersion")[0]
+                finally:
+                    winreg.CloseKey(sk)
+            except Exception:
+                continue
+            adapters.append({"name": str(desc),
+                             "driver": str(ver)})
+    finally:
+        try:
+            winreg.CloseKey(base)
+        except Exception:
+            pass
+    return adapters
+
+
+def driver_via_cim():
+    ps = ("Get-CimInstance Win32_VideoController | "
+          "Select-Object Name,DriverVersion,"
+          "AdapterRAM,VideoProcessor | Format-List")
+    rc, out = run_capture("powershell",
+                          ["-NoProfile", "-Command", ps],
+                          60)
+    body = (out or "").strip()
+    if rc is None or not body or body.startswith("ERROR"):
+        return [], ("unavailable (rc=%s): %s"
+                    % (rc, body[:200] if body
+                       else "no output"))
+    return [ln.rstrip() for ln in body.splitlines()
+            if ln.strip()], "ok"
+
+
+def torch_probe_for(python_exe, label):
+    """Bounded torch/ROCm version probe for one
+    interpreter. Returns a dict; absence of torch is
+    recorded, never treated as an error."""
+    if python_exe is None or not Path(python_exe).is_file():
+        return {"label": label, "python": None,
+                "torch": None, "hip": None,
+                "detail": "interpreter not present"}
+    rc, out = run_capture(
+        python_exe,
+        ["-c",
+         "import torch; print(torch.__version__); "
+         "print(getattr(torch.version, 'hip', None)); "
+         "print(torch.cuda.is_available() "
+         "if hasattr(torch, 'cuda') else 'n/a')"],
+        TOOL_TIMEOUT_S)
+    lines = [ln.strip() for ln in (out or "").splitlines()
+             if ln.strip()]
+    if rc == 0 and lines:
+        return {"label": label, "python": str(python_exe),
+                "torch": lines[0],
+                "hip": lines[1] if len(lines) > 1 else None,
+                "detail": "ok (rc=0)"}
+    return {"label": label, "python": str(python_exe),
+            "torch": None, "hip": None,
+            "detail": ("unavailable (rc=%s): %s"
+                       % (rc, (out or "").strip()[:200]))}
+
+
+def print_env_header(adapters):
+    log("=== ENVIRONMENT ===")
+    log("  os: %s" % platform.platform())
+    try:
+        log("  win32_ver: %s" % (platform.win32_ver(),))
+    except Exception as e:
+        log("  win32_ver: unavailable: %r" % (e,))
+    log("  python (this script, stdlib only): %s (%s)"
+        % (sys.version.split()[0], sys.executable))
+    log("  script (input file): %s (%s bytes)"
+        % (os.path.abspath(__file__),
+           file_size_or_none(__file__)))
+    log("  HIP_PATH env: %s" % os.environ.get("HIP_PATH"))
+    log("  ROCM_PATH env: %s" % os.environ.get("ROCM_PATH"))
+    hipcc_path = shutil.which("hipcc")
+    log("  hipcc on PATH: %s" % hipcc_path)
+    hipcc_info = {"path": hipcc_path, "rc": None,
+                  "version_head": None}
+    if hipcc_path:
+        rc, out = run_capture(hipcc_path, ["--version"],
+                              TOOL_TIMEOUT_S)
+        hipcc_info["rc"] = rc
+        hipcc_info["version_head"] = (out or "").strip()[:500]
+        log("  hipcc --version (rc=%s): %s"
+            % (rc, first_line(out)))
+    log("  candidate venvs:")
+    torch_probes = []
+    for v in CANDIDATE_VENVS:
+        py = v / "Scripts" / "python.exe"
+        log("    venv: %s (present=%s)"
+            % (v, v.is_dir()))
+        probe = torch_probe_for(
+            py if py.is_file() else None, str(v))
+        torch_probes.append(probe)
+        log("    torch probe [%s]: torch=%s hip=%s (%s)"
+            % (probe["label"], probe["torch"],
+               probe["hip"], probe["detail"]))
+    self_probe = torch_probe_for(sys.executable,
+                                 "this interpreter")
+    torch_probes.append(self_probe)
+    log("    torch probe [this interpreter]: torch=%s "
+        "hip=%s (%s)" % (self_probe["torch"],
+                         self_probe["hip"],
+                         self_probe["detail"]))
+    if adapters:
+        for a in adapters:
+            log("  driver (registry): %s | driver %s"
+                % (a["name"], a["driver"]))
+    else:
+        log("  driver (registry): no adapters read")
+    cim_lines, cim_detail = driver_via_cim()
+    if cim_lines:
+        for ln in cim_lines:
+            log("  driver (CIM): %s" % ln)
+    else:
+        log("  driver (CIM): %s" % cim_detail)
+    try:
+        usage = shutil.disk_usage("D:\\")
+        log("  disk D:: %.1f GB free of %.1f GB"
+            % (usage.free / 1e9, usage.total / 1e9))
+        disk_free_gb = usage.free / 1e9
+    except Exception as e:
+        log("  disk D:: unavailable: %r" % (e,))
+        disk_free_gb = None
+    log("  CPU logical cores (os.cpu_count): %s"
+        % os.cpu_count())
+    return {"hipcc": hipcc_info,
+            "torch_probes": torch_probes,
+            "cim_lines": cim_lines,
+            "disk_free_gb": disk_free_gb,
+            "cpu_cores": os.cpu_count()}
+
+
+# ---------------- GPU clock / power ----------------
+# Same bounded attempt as the toolchain check: the
+# project venvs' amdsmi/rocm-smi if present, else an
+# in-band "unavailable" (the standing result on this
+# PC -- reported, never faked).
+
+def find_smi_exes():
+    found = []
+    for root in [str(v) for v in CANDIDATE_VENVS]:
+        for rel in (r"Lib\site-packages\_rocm_sdk_core"
+                    r"\bin\amdsmi.exe",
+                    r"Lib\site-packages\_rocm_sdk_core"
+                    r"\bin\rocm-smi.exe",
+                    r"Scripts\amdsmi.exe",
+                    r"Scripts\rocm-smi.exe"):
+            p = os.path.join(root, rel)
+            if os.path.exists(p):
+                found.append(p)
+    return found
+
+
+def log_gpu_state(tag):
+    log("--- GPU clock/power state (%s) ---" % tag)
+    exes = find_smi_exes()
+    if not exes:
+        msg = ("unavailable: no amdsmi/rocm-smi "
+               "executable found in the project venvs; "
+               "clock + power state cannot be sampled "
+               "on this run")
+        log("  GPU clock/power: %s" % msg)
+        return msg
+    captured = []
+    # Aggregate time bound: every subcommand in
+    # this call shares the GPU_STATE_BUDGET_S
+    # budget, so the end sample in finish() can
+    # never eat the margin reserved for emitting
+    # RESULT_JSON before the 7200 s agent cap.
+    sample_start = time.time()
+    budget_spent = False
+    for exe in exes:
+        if budget_spent:
+            break
+        for sub in ("showclocks", "metric"):
+            remaining = GPU_STATE_BUDGET_S - (
+                time.time() - sample_start)
+            if remaining < 1:
+                log("  GPU clock/power: aggregate "
+                    "budget %ds exhausted; remaining "
+                    "samples skipped"
+                    % GPU_STATE_BUDGET_S)
+                budget_spent = True
+                break
+            rc, out = run_capture(
+                exe, [sub],
+                int(min(GPU_STATE_CMD_TIMEOUT_S,
+                        remaining)))
+            body = (out or "").strip()
+            log("  [%s %s rc=%s]" % (exe, sub, rc))
+            if body:
+                for ln in body.splitlines()[:40]:
+                    log("    %s" % ln.rstrip())
+                captured.append("%s %s" % (exe, sub))
+            else:
+                log("    (no output)")
+    if captured:
+        return "captured via " + "; ".join(captured)
+    msg = ("unavailable: amdsmi/rocm-smi executables "
+           "were found but produced no clock/power "
+           "output")
+    log("  GPU clock/power: %s" % msg)
+    return msg
+
+
+# ---------------- result emission ----------------
+
+def emit_result(summary):
+    """Emit RESULT_JSON; on serialise failure fall
+    back to a minimal line so this job never dies
+    silently."""
+    try:
+        log("RESULT_JSON " + json.dumps(summary))
+        return
+    except Exception as e:
+        log("  emit_result: full summary failed to "
+            "serialise: %r" % (e,))
+    try:
+        log("RESULT_JSON " + json.dumps({
+            "item": "10-llama-cpp-build-rocm",
+            "status": "blocked",
+            "verdict": ("not-built: RESULT_JSON "
+                        "serialise error in parent")}))
+    except Exception:
+        print("RESULT_JSON status=blocked "
+              "verdict=not-built: emit_result failed",
+              flush=True)
+
+
+def finish(summary, gpu_start):
+    """Sample the end GPU state, attach timing, emit
+    RESULT_JSON, and return 0. Every exit path after
+    stage 0 goes through here so the end sample and
+    the RESULT_JSON are never skipped. The end
+    sample is aggregate-bounded by
+    GPU_STATE_BUDGET_S (see log_gpu_state), so it
+    cannot push emission past the agent hard cap."""
+    summary["gpu_state_start"] = gpu_start
+    summary["gpu_state_end"] = log_gpu_state("end")
+    summary["elapsed_s"] = round(elapsed(), 1)
+    emit_result(summary)
+    log("=== LLAMA.CPP ROCM BUILD DONE (verdict: %s) ==="
+        % summary.get("verdict"))
+    return 0
+
+
+# ---------------- stage 1: clone / reuse ----------------
+
+def normalize_remote(url):
+    u = (url or "").strip().lower()
+    if u.endswith("/"):
+        u = u[:-1]
+    if u.endswith(".git"):
+        u = u[:-4]
+    return u
+
+
+def git_head_commit(git_exe):
+    rc, out = run_capture(
+        git_exe, ["-C", str(SRC_DIR), "rev-parse", "HEAD"],
+        TOOL_TIMEOUT_S)
+    if rc == 0:
+        commit = (out or "").strip().splitlines()
+        if commit and re.fullmatch(r"[0-9a-f]{7,64}",
+                                   commit[0].strip()):
+            return commit[0].strip()
+    return None
+
+
+def stage_clone(git_exe):
+    """Returns (ok, detail_dict). Reuse rules are
+    fail-closed: an existing src folder is reused
+    ONLY when it carries a .git whose origin remote
+    is the upstream repo; an existing folder without
+    a .git (or with a different origin) aborts the
+    job -- nothing is deleted, pulled, or
+    overwritten."""
+    log("=== STAGE 1: clone upstream llama.cpp ===")
+    info = {"src_dir": str(SRC_DIR), "reused": False,
+            "commit": None, "origin": None}
+    try:
+        BUILD_ROOT.mkdir(parents=True, exist_ok=True)
+    except Exception as e:
+        info["detail"] = ("cannot create build root "
+                          "%s: %r" % (BUILD_ROOT, e))
+        log("  %s" % info["detail"])
+        return False, info
+    if SRC_DIR.exists() and not SRC_DIR.is_dir():
+        info["detail"] = ("%s exists and is not a "
+                          "directory; failing closed"
+                          % SRC_DIR)
+        log("  %s" % info["detail"])
+        return False, info
+    if SRC_DIR.is_dir():
+        if not (SRC_DIR / ".git").exists():
+            info["detail"] = (
+                "%s already exists WITHOUT a .git; "
+                "failing closed (nothing overwritten "
+                "or deleted)" % SRC_DIR)
+            log("  %s" % info["detail"])
+            return False, info
+        rc, out = run_capture(
+            git_exe, ["-C", str(SRC_DIR), "remote",
+                      "get-url", "origin"], TOOL_TIMEOUT_S)
+        origin = (out or "").strip() if rc == 0 else None
+        info["origin"] = origin
+        log("  existing checkout origin: %s (rc=%s)"
+            % (origin, rc))
+        if normalize_remote(origin) != normalize_remote(REPO_URL):
+            info["detail"] = (
+                "existing checkout at %s has origin "
+                "%r, not %s; failing closed (not our "
+                "clone to reuse)" % (SRC_DIR, origin,
+                                     REPO_URL))
+            log("  %s" % info["detail"])
+            return False, info
+        commit = git_head_commit(git_exe)
+        info["commit"] = commit
+        info["reused"] = True
+        if commit is None:
+            info["detail"] = (
+                "existing checkout verified as %s but "
+                "git rev-parse HEAD gave no commit; "
+                "failing closed" % REPO_URL)
+            log("  %s" % info["detail"])
+            return False, info
+        info["detail"] = ("existing upstream checkout "
+                          "reused WITHOUT pulling: "
+                          "commit %s" % commit)
+        log("  %s" % info["detail"])
+        return True, info
+    progress("clone", 0, 2, "git-clone-depth-1")
+    rc, out = run_capture(
+        git_exe, ["clone", "--depth", "1", REPO_URL,
+                  str(SRC_DIR)], CLONE_TIMEOUT_S)
+    log("  git clone rc=%s" % rc)
+    log_tail(out, 20)
+    if rc != 0:
+        info["detail"] = ("git clone failed (rc=%s); "
+                          "see log tail above" % rc)
+        info["clone_output_tail"] = tail_text(out)
+        return False, info
+    progress("clone", 1, 2, "rev-parse")
+    commit = git_head_commit(git_exe)
+    info["commit"] = commit
+    if commit is None:
+        info["detail"] = ("clone completed but git "
+                          "rev-parse HEAD gave no "
+                          "commit; failing closed")
+        return False, info
+    info["detail"] = ("cloned upstream llama.cpp "
+                      "(--depth 1) at commit %s"
+                      % commit)
+    log("  %s" % info["detail"])
+    progress("clone", 2, 2, "ok")
+    return True, info
+
+
+# ---------------- stage 2: configure + build ----------------
+
+def derive_hip_archs(adapters):
+    """Derive gfx targets from the display adapters
+    present BY NAME. Returns (archs, evidence): one
+    arch per known card needle found in an adapter
+    name, in ARCH_BY_CARD_NEEDLE order."""
+    archs = []
+    evidence = []
+    names = [a.get("name", "") for a in adapters]
+    for needle, arch in ARCH_BY_CARD_NEEDLE:
+        hit = next((n for n in names if needle in n),
+                   None)
+        if hit is not None:
+            archs.append(arch)
+            evidence.append("%s -> %s (adapter: %s)"
+                            % (needle, arch, hit))
+    return archs, evidence
+
+
+def arch_evidence_from(text, label):
+    """Collect arch-bearing lines from a build log:
+    any line mentioning CMAKE_HIP_ARCHITECTURES,
+    AMDGPU_TARGETS, offload-arch, or a gfx target.
+    Bounded to the first 40 matching lines."""
+    hits = []
+    for ln in (text or "").splitlines():
+        low = ln.lower()
+        if ("cmake_hip_architectures" in low
+                or "amdgpu_targets" in low
+                or "offload-arch" in low
+                or "gfx1" in low or "gfx9" in low):
+            hits.append(ln.strip()[:300])
+        if len(hits) >= 40:
+            break
+    if hits:
+        log("  arch evidence (%s):" % label)
+        for h in hits:
+            log("    %s" % h)
+    return hits
+
+
+def read_cmake_cache_archs():
+    """Read the arch lines out of CMakeCache.txt in
+    the build tree (a file inside this job's own
+    build area). Returns the matching lines."""
+    cache = BUILD_DIR / "CMakeCache.txt"
+    hits = []
+    try:
+        text = cache.read_text(encoding="utf-8",
+                               errors="replace")
+    except Exception as e:
+        log("  CMakeCache.txt unreadable: %r" % (e,))
+        return hits
+    for ln in text.splitlines():
+        low = ln.lower()
+        if ("hip_architectures" in low
+                or "amdgpu_targets" in low
+                or "gpu_targets" in low):
+            hits.append(ln.strip()[:300])
+    if hits:
+        log("  arch evidence (CMakeCache.txt):")
+        for h in hits:
+            log("    %s" % h)
+    return hits
+
+
+def find_binary(name):
+    """Locate one built binary: llama.cpp puts its
+    executables in <build>/bin, with <build> itself
+    as the fallback. Returns a Path or None."""
+    for cand in (BUILD_DIR / "bin" / (name + ".exe"),
+                 BUILD_DIR / (name + ".exe")):
+        if cand.is_file():
+            return cand
+    return None
+
+
+def existing_targets():
+    return {t: (str(find_binary(t))
+                if find_binary(t) else None)
+            for t in TARGETS}
+
+
+def stage_build(adapters, hipcc_path):
+    """Configure + build. Returns a result dict;
+    'ok' is True only when cmake configure AND the
+    build both ran rc=0. Partial target existence is
+    always recorded, including on timeout."""
+    log("=== STAGE 2: cmake configure + build "
+        "(HIP/ROCm, Ninja) ===")
+    res = {"ok": False, "stage_reached": "preflight",
+           "detail": None, "generator": None,
+           "hip_archs_passed": None,
+           "hip_archs_derivation": [],
+           "arch_evidence": [],
+           "configure_rc": None, "build_rc": None,
+           "build_timeout_s": None,
+           "binaries": existing_targets()}
+
+    # Runtime generator verification: Ninja must be
+    # on PATH and answer --version rc=0, else fail
+    # closed with the reason (spec: no silent
+    # fallback to another generator).
+    ninja_path = shutil.which("ninja")
+    if not ninja_path:
+        res["detail"] = ("Ninja NOT FOUND on PATH at "
+                         "runtime; failing closed "
+                         "(no generator fallback)")
+        log("  %s" % res["detail"])
+        return res
+    rc, out = run_capture(ninja_path, ["--version"],
+                          TOOL_TIMEOUT_S)
+    log("  ninja: %s (--version rc=%s: %s)"
+        % (ninja_path, rc, first_line(out)))
+    if rc != 0:
+        res["detail"] = ("ninja --version failed "
+                         "(rc=%s); failing closed" % rc)
+        log("  %s" % res["detail"])
+        return res
+    res["generator"] = "Ninja"
+    cmake_path = shutil.which("cmake")
+    if not cmake_path:
+        res["detail"] = ("cmake NOT FOUND on PATH at "
+                         "runtime; failing closed")
+        log("  %s" % res["detail"])
+        return res
+    rc, out = run_capture(cmake_path, ["--version"],
+                          TOOL_TIMEOUT_S)
+    log("  cmake: %s (--version rc=%s: %s)"
+        % (cmake_path, rc, first_line(out)))
+    if rc != 0:
+        res["detail"] = ("cmake --version failed "
+                         "(rc=%s); failing closed" % rc)
+        log("  %s" % res["detail"])
+        return res
+
+    archs, derivation = derive_hip_archs(adapters)
+    res["hip_archs_derivation"] = derivation
+    log("  HIP arch derivation from adapters present: "
+        "%s" % (derivation or "no known card named"))
+    if not archs:
+        res["detail"] = (
+            "no known GPU adapter name (9070 / 5700) "
+            "in the registry adapter list %s; cannot "
+            "derive HIP targets by name, failing "
+            "closed rather than guessing an arch list"
+            % [a.get("name") for a in adapters])
+        log("  %s" % res["detail"])
+        return res
+    res["hip_archs_passed"] = archs
+
+    try:
+        BUILD_DIR.mkdir(parents=True, exist_ok=True)
+    except Exception as e:
+        res["detail"] = ("cannot create build dir "
+                         "%s: %r" % (BUILD_DIR, e))
+        log("  %s" % res["detail"])
+        return res
+    if (BUILD_DIR / "CMakeCache.txt").is_file():
+        log("  build tree already configured once; "
+            "cmake will reconfigure in place and the "
+            "build resumes incrementally (nothing is "
+            "wiped)")
+
+    cfg_args = ["-S", str(SRC_DIR), "-B", str(BUILD_DIR),
+                "-G", "Ninja",
+                "-DGGML_HIP=ON",
+                "-DCMAKE_BUILD_TYPE=Release",
+                "-DCMAKE_HIP_ARCHITECTURES="
+                + ";".join(archs),
+                # llama-cli/server do not need libcurl
+                # for anything this queue runs; OFF
+                # removes an unneeded Windows build
+                # dependency. Recorded here so the
+                # choice is visible, not silent.
+                "-DLLAMA_CURL=OFF"]
+    if hipcc_path:
+        # Point CMake's HIP language at the system
+        # hipcc verified in the env header instead
+        # of leaving the search to chance.
+        cfg_args.append("-DCMAKE_HIP_COMPILER="
+                        + hipcc_path)
+    log("  configure: cmake %s" % " ".join(cfg_args))
+    progress("configure", 0, 1, "cmake-configure")
+    res["stage_reached"] = "configure"
+    rc, out = run_capture(cmake_path, cfg_args,
+                          CONFIGURE_TIMEOUT_S)
+    res["configure_rc"] = rc
+    log("  configure rc=%s" % rc)
+    log_tail(out, 40)
+    res["arch_evidence"] += arch_evidence_from(
+        out, "configure output")
+    res["arch_evidence"] += read_cmake_cache_archs()
+    res["configure_output_tail"] = tail_text(out)
+    if rc != 0:
+        res["detail"] = ("cmake configure failed "
+                         "(rc=%s); build not attempted"
+                         % rc)
+        log("  %s" % res["detail"])
+        return res
+    progress("configure", 1, 1, "ok")
+    if deadline_hit():
+        res["detail"] = ("soft deadline %ds reached "
+                         "after configure; build not "
+                         "attempted" % SOFT_DEADLINE_S)
+        log("  %s" % res["detail"])
+        return res
+
+    cores = os.cpu_count() or 1
+    build_args = ["--build", str(BUILD_DIR),
+                  "--target"] + TARGETS + ["-j", str(cores)]
+    # Cap the build timeout so the build ends no
+    # later than the soft overall deadline: what
+    # remains until SOFT_DEADLINE_S already
+    # reserves VERIFY_RESERVE_S for stage 3 and
+    # GPU_STATE_BUDGET_S for the end sample in
+    # finish(), keeping RESULT_JSON emission
+    # safely under the agent hard cap.
+    remaining = SOFT_DEADLINE_S - elapsed()
+    build_timeout = int(max(60, min(BUILD_TIMEOUT_S,
+                                    remaining)))
+    res["build_timeout_s"] = build_timeout
+    if build_timeout < 300:
+        res["detail"] = (
+            "only %ds of build budget remains under "
+            "the soft deadline bound; build not "
+            "attempted rather than starting a build "
+            "that cannot finish" % build_timeout)
+        log("  %s" % res["detail"])
+        return res
+    log("  build: cmake %s (timeout %ds, -j %d)"
+        % (" ".join(build_args), build_timeout, cores))
+    progress("build", 0, len(TARGETS), "cmake-build")
+    res["stage_reached"] = "build"
+    rc, out = run_capture(cmake_path, build_args,
+                          build_timeout)
+    res["build_rc"] = rc
+    log("  build rc=%s" % rc)
+    log_tail(out, 40)
+    res["arch_evidence"] += arch_evidence_from(
+        out, "build output")
+    res["build_output_tail"] = tail_text(out)
+    res["binaries"] = existing_targets()
+    built = [t for t, p in res["binaries"].items() if p]
+    log("  binaries present after build: %s"
+        % (built or "none"))
+    progress("build", len(built), len(TARGETS),
+             "built=%d" % len(built))
+    if rc is None:
+        res["detail"] = (
+            "build TIMED OUT after %ds; partial "
+            "progress: binaries present = %s; NOT a "
+            "success" % (build_timeout, built or "none"))
+        log("  %s" % res["detail"])
+        return res
+    if rc != 0:
+        res["detail"] = (
+            "cmake --build failed (rc=%s); binaries "
+            "present = %s" % (rc, built or "none"))
+        log("  %s" % res["detail"])
+        return res
+    res["ok"] = True
+    res["detail"] = ("configure + build rc=0; "
+                      "binaries present = %s" % built)
+    return res
+
+
+# ---------------- stage 3: verify ----------------
+
+def flag_in_help(help_text, spelling):
+    """True if `spelling` appears in the help text as
+    a standalone token (start-of-token boundary on
+    the left, non-word char or end on the right), so
+    e.g. '-m' does not match inside '--model'."""
+    pat = r"(?<![\w-])" + re.escape(spelling) + r"(?![\w-])"
+    return re.search(pat, help_text) is not None
+
+
+def pick_flag(help_text, candidates):
+    """First candidate spelling verified in the help
+    text (token-boundary), or None."""
+    for cand in candidates:
+        if flag_in_help(help_text, cand):
+            return cand
+    return None
+
+
+def list_devices(exe):
+    """Parse llama-cli --list-devices into
+    {device_id_token: name}. Lines look like
+    'ROCm0: AMD Radeon RX 9070 XT (16304 MiB)'."""
+    rc, out = run_capture(exe, ["--list-devices"],
+                          HELP_TIMEOUT_S, cwd=exe.parent)
+    log("--- %s --list-devices rc=%s" % (exe.name, rc))
+    devs = {}
+    for line in out.splitlines():
+        if line.strip():
+            log("    %s" % line.rstrip())
+        m = re.match(r"\s*([A-Za-z]+\d+):\s*(.+)", line)
+        if m and ("Radeon" in m.group(2)
+                  or "Graphics" in m.group(2)):
+            devs[m.group(1)] = m.group(2).strip()
+    return rc, devs
+
+
+def find_device(devs, needle):
+    for dev_id, name in devs.items():
+        if needle in name:
+            return dev_id, name
+    return None, None
+
+
+def stage_verify(build_res):
+    """Verify the built binaries. Returns a result
+    dict; 'ok' follows the verdict rule exactly:
+    all 4 binaries exist, every --help rc=0, and
+    --list-devices names BOTH cards."""
+    log("=== STAGE 3: verify built binaries ===")
+    res = {"ok": False, "detail": None,
+           "help_rc": {}, "devices": {},
+           "spec_flags": {}, "spec_help_lines": []}
+    binaries = {}
+    missing = []
+    for t in TARGETS:
+        p = find_binary(t)
+        if p is None:
+            missing.append(t)
+        else:
+            binaries[t] = p
+    log("  binaries: %s"
+        % {t: str(p) for t, p in binaries.items()})
+    if missing:
+        res["detail"] = ("missing binaries: %s; "
+                         "verification cannot pass"
+                         % ", ".join(missing))
+        log("  %s" % res["detail"])
+        return res
+    progress("verify", 0, len(TARGETS) + 2, "help")
+    help_texts = {}
+    for i, t in enumerate(TARGETS):
+        rc, out = run_capture(binaries[t], ["--help"],
+                              HELP_TIMEOUT_S,
+                              cwd=binaries[t].parent)
+        res["help_rc"][t] = rc
+        help_texts[t] = out or ""
+        log("  %s --help rc=%s (%d chars)"
+            % (t, rc, len(out or "")))
+        progress("verify", i + 1, len(TARGETS) + 2,
+                 "%s-help-rc=%s" % (t, rc))
+    bad_help = [t for t, rc in res["help_rc"].items()
+                if rc != 0]
+    if bad_help:
+        res["detail"] = ("--help did not run rc=0 "
+                         "for: %s" % ", ".join(bad_help))
+        log("  %s" % res["detail"])
+        return res
+
+    # Device mapping BY NAME from llama-cli's own
+    # --list-devices; indexes are never assumed.
+    rc, devs = list_devices(binaries["llama-cli"])
+    res["devices"] = devs
+    dev_9070, name_9070 = find_device(devs, "9070")
+    dev_5700, name_5700 = find_device(devs, "5700")
+    res["device_9070"] = [dev_9070, name_9070]
+    res["device_5700"] = [dev_5700, name_5700]
+    log("  9070 XT device (by name): %s (%s)"
+        % (dev_9070, name_9070))
+    log("  5700 XT device (by name): %s (%s)"
+        % (dev_5700, name_5700))
+    progress("verify", len(TARGETS) + 1,
+             len(TARGETS) + 2, "list-devices")
+
+    # llama-speculative flag spellings for the MTP
+    # retry item: token-boundary checked against the
+    # built binary's own --help, plus the raw
+    # spec/draft help lines as direct evidence.
+    spec_help = help_texts.get("llama-speculative", "")
+    for key, candidates in SPEC_FLAG_CANDIDATES.items():
+        found = pick_flag(spec_help, candidates)
+        res["spec_flags"][key] = found
+        log("  spec flag %-26s -> %s (candidates: %s)"
+            % (key, found, ", ".join(candidates)))
+    spec_lines = []
+    for ln in spec_help.splitlines():
+        low = ln.lower()
+        if "spec" in low or "draft" in low:
+            spec_lines.append(ln.rstrip()[:300])
+        if len(spec_lines) >= 60:
+            break
+    res["spec_help_lines"] = spec_lines
+    if spec_lines:
+        log("  llama-speculative --help lines "
+            "mentioning spec/draft:")
+        for ln in spec_lines:
+            log("    %s" % ln)
+    progress("verify", len(TARGETS) + 2,
+             len(TARGETS) + 2, "spec-flags")
+
+    if dev_9070 is None or dev_5700 is None:
+        missing_cards = []
+        if dev_9070 is None:
+            missing_cards.append("9070 XT")
+        if dev_5700 is None:
+            missing_cards.append("5700 XT")
+        res["detail"] = (
+            "--list-devices does not name: %s "
+            "(devices seen: %s); both cards must be "
+            "named for a pass"
+            % (", ".join(missing_cards), devs))
+        log("  %s" % res["detail"])
+        return res
+    res["ok"] = True
+    res["detail"] = (
+        "all 4 binaries exist, every --help rc=0, "
+        "--list-devices names both cards: 9070 XT=%s "
+        "(%s), 5700 XT=%s (%s)"
+        % (dev_9070, name_9070, dev_5700, name_5700))
+    log("  %s" % res["detail"])
+    return res
+
+
+# ---------------- main ----------------
+
+def main():
+    log("=== LLAMA.CPP FROM-SOURCE BUILD: item 10, "
+        "ROCm/HIP backend (build + verify only; no "
+        "bench, no MTP run) ===")
+    summary = {"item": "10-llama-cpp-build-rocm",
+               "status": "not-run", "verdict": None,
+               "repo": REPO_URL,
+               "src_dir": str(SRC_DIR),
+               "build_dir": str(BUILD_DIR),
+               "targets": TARGETS,
+               "date": time.strftime("%Y-%m-%d")}
+
+    # ---- stage 0a: LM Studio gate (fail-closed) ----
+    progress("gate", 0, TOTAL_STEPS, "lm-studio-gate")
+    lm_status, lm_detail = lm_loaded_models()
+    if lm_status != "clear":
+        summary["status"] = ("aborted"
+                             if lm_status == "loaded"
+                             else "blocked")
+        summary["verdict"] = (
+            "not-built: LM Studio gate: %s: %s"
+            % (lm_status, lm_detail))
+        log("ABORT: %s" % summary["verdict"])
+        summary["gpu_state_start"] = None
+        summary["gpu_state_end"] = None
+        summary["elapsed_s"] = round(elapsed(), 1)
+        emit_result(summary)
+        return 0
+    log("  LM Studio gate: clear (no model loaded)")
+    progress("gate", 1, TOTAL_STEPS, "lm-gate-clear")
+
+    # ---- stage 0b: env header + GPU state start ----
+    adapters = registry_display_adapters()
+    env = print_env_header(adapters)
+    summary["env_adapters"] = adapters
+    summary["hipcc"] = env["hipcc"]
+    summary["torch_probes"] = env["torch_probes"]
+    summary["disk_free_gb"] = env["disk_free_gb"]
+    summary["cpu_cores"] = env["cpu_cores"]
+    gpu_start = log_gpu_state("start")
+    progress("env", 2, TOTAL_STEPS, "env-header-done")
+
+    git_exe = shutil.which("git")
+    if not git_exe:
+        summary["status"] = "blocked"
+        summary["verdict"] = ("not-built: git NOT "
+                              "FOUND on PATH at runtime")
+        log("ABORT: %s" % summary["verdict"])
+        return finish(summary, gpu_start)
+    rc, out = run_capture(git_exe, ["--version"],
+                          TOOL_TIMEOUT_S)
+    summary["git"] = {"path": git_exe, "rc": rc,
+                      "version_line": first_line(out)}
+    log("  git: %s (--version rc=%s: %s)"
+        % (git_exe, rc, first_line(out)))
+    if rc != 0:
+        summary["status"] = "blocked"
+        summary["verdict"] = ("not-built: git "
+                              "--version failed (rc=%s)"
+                              % rc)
+        log("ABORT: %s" % summary["verdict"])
+        return finish(summary, gpu_start)
+
+    # ---- stage 1: clone / reuse ----
+    ok, clone_info = stage_clone(git_exe)
+    summary["clone"] = clone_info
+    progress("clone", 3, TOTAL_STEPS,
+             "commit=%s" % clone_info.get("commit"))
+    if not ok:
+        summary["status"] = "blocked"
+        summary["verdict"] = ("not-built: stage 1 "
+                              "failed closed: %s"
+                              % clone_info.get("detail"))
+        log("ABORT: %s" % summary["verdict"])
+        return finish(summary, gpu_start)
+    if deadline_hit():
+        summary["status"] = "blocked"
+        summary["verdict"] = (
+            "not-built: soft deadline %ds reached "
+            "after clone (commit %s); configure/build "
+            "not attempted"
+            % (SOFT_DEADLINE_S, clone_info.get("commit")))
+        log("ABORT: %s" % summary["verdict"])
+        return finish(summary, gpu_start)
+
+    # ---- stage 2: configure + build ----
+    build_res = stage_build(adapters,
+                            env["hipcc"].get("path"))
+    summary["build"] = build_res
+    progress("build", 4, TOTAL_STEPS,
+             "build-ok=%s" % build_res["ok"])
+    if not build_res["ok"]:
+        summary["status"] = "partial"
+        summary["verdict"] = ("not-built: stage 2: %s"
+                              % build_res.get("detail"))
+        log("ABORT: %s" % summary["verdict"])
+        return finish(summary, gpu_start)
+    if deadline_hit():
+        present = [t for t, p in
+                   build_res.get("binaries", {}).items()
+                   if p]
+        summary["status"] = "partial"
+        summary["verdict"] = (
+            "partial: built but NOT verified: soft "
+            "deadline %ds reached after build; "
+            "verification skipped; binaries present "
+            "= %s" % (SOFT_DEADLINE_S,
+                      present or "none"))
+        log("ABORT: %s" % summary["verdict"])
+        return finish(summary, gpu_start)
+
+    # ---- stage 3: verify ----
+    verify_res = stage_verify(build_res)
+    summary["verify"] = verify_res
+    progress("verify", 5, TOTAL_STEPS,
+             "verify-ok=%s" % verify_res["ok"])
+    if verify_res["ok"]:
+        summary["status"] = "done"
+        summary["verdict"] = (
+            "built + verified: llama.cpp %s built "
+            "from source (HIP/ROCm, Ninja, archs %s) "
+            "at commit %s; %s. Speculative flag "
+            "spellings recorded for the MTP retry: "
+            "--spec-type=%s, draft-mtp value=%s, "
+            "--model-draft=%s / -md=%s"
+            % (", ".join(TARGETS),
+               build_res.get("hip_archs_passed"),
+               clone_info.get("commit"),
+               verify_res["detail"],
+               verify_res["spec_flags"].get("spec_type"),
+               verify_res["spec_flags"].get(
+                   "spec_type_value_draft_mtp"),
+               verify_res["spec_flags"].get(
+                   "model_draft_long"),
+               verify_res["spec_flags"].get(
+                   "model_draft_short")))
+    else:
+        summary["status"] = "partial"
+        summary["verdict"] = ("partial: built but "
+                              "NOT verified: %s"
+                              % verify_res.get("detail"))
+    progress("done", 6, TOTAL_STEPS, summary["status"])
+    return finish(summary, gpu_start)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        try:
+            emit_result({
+                "item": "10-llama-cpp-build-rocm",
+                "status": "blocked",
+                "verdict": ("not-built: unhandled "
+                            "exception in main; see "
+                            "traceback in the log")})
+        except Exception:
+            print("RESULT_JSON status=blocked "
+                  "verdict=not-built: unhandled "
+                  "exception and emit failed",
+                  flush=True)
+        sys.exit(0)
