@@ -1,0 +1,200 @@
+# Environment fingerprint — captured Dec 9, 2026 (job 20261209-101943-env-fingerprint), AFTER the Dec 8-9 benches.
+# The driver version below is an as-of reading: it is the driver installed on Dec 9 and is the
+# Dec 8-9 test driver only on the assumption it has not been updated since those runs.
+# GPU clocks/power are CURRENT state at capture time, NOT the clock states during the Dec 8-9 runs
+# (those were never recorded and are a permanent gap — see the gap audit G-1).
+
+PROGRESS label=fingerprint done=0 total=5 value=start
+
+=== WINDOWS ===
+platform: Windows-11-10.0.26300-SP0
+win32_ver: ('11', '10.0.26300', 'SP0', 'Multiprocessor Free')
+registry ProductName: Windows 10 Pro
+registry DisplayVersion: 26H2
+registry CurrentBuildNumber: 26300
+registry UBR: 9974
+PROGRESS label=fingerprint done=1 total=5 value=windows
+
+=== DISPLAY ADAPTERS (registry) ===
+adapter[0000]: AMD Radeon RX 9070 XT | driver 32.0.32029.2010 | date 11-18-2026
+adapter[0001]: AMD Radeon(TM) Graphics | driver 32.0.21045.29003 | date 11-17-2026
+adapter[0002]: AMD Radeon RX 5700 XT | driver 32.0.21045.5002 | date 8-17-2026
+adapter[0003]: AMD Radeon RX 5700 XT | driver 32.0.21045.29003 | date 11-17-2026
+PROGRESS label=fingerprint done=2 total=5 value=driver
+
+=== GPU (PowerShell CIM Win32_VideoController) ===
+Name           : AMD Radeon RX 9070 XT
+DriverVersion  : 32.0.32029.2010
+AdapterRAM     : 4293918720
+VideoProcessor : AMD Radeon Graphics Processor (0x7550)
+
+Name           : AMD Radeon RX 5700 XT
+DriverVersion  : 32.0.21045.29003
+AdapterRAM     : 4293918720
+VideoProcessor : AMD Radeon Graphics Processor (0x731F)
+
+Name           : AMD Radeon(TM) Graphics
+DriverVersion  : 32.0.21045.29003
+AdapterRAM     : 536870912
+VideoProcessor : AMD Radeon Graphics Processor (0x13C0)
+
+=== GPU CLOCKS/POWER (amd-smi / rocm-smi if present) ===
+no amdsmi/rocm-smi executable found in the project venvs
+--- amdsmi via D:\YourProject\gpu-driver-research\windows\gfx1010-test\venv-gfx1010\Scripts\python.exe ---
+AMDSMI_UNAVAILABLE ModuleNotFoundError("No module named 'amdsmi'")
+--- amdsmi via D:\YourProject\gpu-driver-research\windows\venv-rocm10\Scripts\python.exe ---
+AMDSMI_UNAVAILABLE ModuleNotFoundError("No module named 'amdsmi'")
+PROGRESS label=fingerprint done=3 total=5 value=gpu
+
+=== SYSTEM RAM (PowerShell CIM Win32_PhysicalMemory) ===
+Capacity             : 17179869184
+Speed                : 4800
+ConfiguredClockSpeed : 5600
+Manufacturer         : Unknown
+PartNumber           : CMH32GX5M2N6400C36
+
+Capacity             : 17179869184
+Speed                : 4800
+ConfiguredClockSpeed : 5600
+Manufacturer         : Unknown
+PartNumber           : CMH32GX5M2N6400C36
+PROGRESS label=fingerprint done=4 total=5 value=ram
+
+=== INT8 RESULTS JSON ===
+path: D:\YourProject\gpu-driver-research\windows\gfx1010-test\run-int8-20261209-100250\int8-probe-results.json
+INT8_JSON_BEGIN
+{
+ "env_dir": "D:\\YourProject\\gpu-driver-research\\windows\\gfx1010-test\\venv-gfx1010",
+ "records": [
+  {
+   "path": "rocblas",
+   "m": 320,
+   "n": 4096,
+   "k": 4096,
+   "median_ms": 2.075500011444092,
+   "tops": 5.173412758754512
+  },
+  {
+   "path": "rocblas",
+   "m": 576,
+   "n": 4096,
+   "k": 4096,
+   "median_ms": 3.6909666061401367,
+   "tops": 5.2363933067960655
+  },
+  {
+   "path": "rocblas",
+   "m": 1024,
+   "n": 4096,
+   "k": 4096,
+   "median_ms": 6.4763336181640625,
+   "tops": 5.305430571339288
+  },
+  {
+   "path": "rocblas",
+   "m": 2048,
+   "n": 4096,
+   "k": 4096,
+   "median_ms": 12.893199920654297,
+   "tops": 5.3299008127466205
+  },
+  {
+   "path": "rocblas",
+   "m": 4096,
+   "n": 4096,
+   "k": 4096,
+   "median_ms": 25.79736582438151,
+   "tops": 5.327635170491098,
+   "cube": true
+  }
+ ],
+ "correctness": {
+  "rocblas": {
+   "256x256x256": {
+    "status": "exact",
+    "max_abs_diff": 0
+   },
+   "320x4096x4096": {
+    "status": "exact",
+    "max_abs_diff": 0
+   }
+  },
+  "torch": {
+   "256x256x256": {
+    "status": "error",
+    "layout": "rowmajor",
+    "detail": "RuntimeError('CUDA error: HIPBLAS_STATUS_INVALID_VALUE when calling `hipblasLtMatmulAlgoGetHeuristic( ltHandle, computeDesc.descriptor(), Adesc.descriptor(), Bdesc.descriptor(), Cdesc.descriptor(), Cdesc.descriptor(), preference.descriptor(), 1, &heuristicResult, &returnedResult)`')"
+   }
+  }
+ },
+ "paths": {
+  "torch": {
+   "status": "pinned",
+   "torch_version": "2.15.0a0+rocm10.1.0a20260822",
+   "hip_version": "7.16.26332",
+   "device_index": 0,
+   "gcnArchName": "gfx1010:xnack-",
+   "has_int_mm": true
+  },
+  "rocblas": {
+   "status": "ready"
+  }
+ },
+ "provenance": {
+  "amdhip64": {
+   "name": "amdhip64_7.dll",
+   "installed": "D:\\YourProject\\gpu-driver-research\\windows\\gfx1010-test\\venv-gfx1010\\Lib\\site-packages\\_rocm_sdk_core\\bin\\amdhip64_7.dll",
+   "installed_sha256": "918b1c6de10622fe3aae6a8d7b5397c83be289633ca6a3b8b7f5d688e16f4fd0",
+   "loaded": "D:\\YourProject\\gpu-driver-research\\windows\\gfx1010-test\\venv-gfx1010\\Lib\\site-packages\\_rocm_sdk_core\\bin\\amdhip64_7.dll",
+   "loaded_sha256": "918b1c6de10622fe3aae6a8d7b5397c83be289633ca6a3b8b7f5d688e16f4fd0"
+  },
+  "rocblas.dll": {
+   "name": "rocblas.dll",
+   "installed": "D:\\YourProject\\gpu-driver-research\\windows\\gfx1010-test\\venv-gfx1010\\Lib\\site-packages\\_rocm_sdk_libraries\\bin\\rocblas.dll",
+   "installed_sha256": "7080f485e088ac8ec4dd07b27b408c948978c7db0fb99b49c20d725b821a4508",
+   "loaded": "D:\\YourProject\\gpu-driver-research\\windows\\gfx1010-test\\venv-gfx1010\\Lib\\site-packages\\_rocm_sdk_libraries\\bin\\rocblas.dll",
+   "loaded_sha256": "7080f485e088ac8ec4dd07b27b408c948978c7db0fb99b49c20d725b821a4508"
+  }
+ },
+ "devices": [
+  {
+   "index": 0,
+   "name": "AMD Radeon RX 5700 XT"
+  },
+  {
+   "index": 1,
+   "name": "AMD Radeon RX 9070 XT"
+  },
+  {
+   "index": 2,
+   "name": "AMD Radeon(TM) Graphics"
+  }
+ ],
+ "device": {
+  "index": 0,
+  "name": "AMD Radeon RX 5700 XT",
+  "arch_confirmed": true
+ },
+ "torch_devices": [
+  {
+   "index": 0,
+   "name": "AMD Radeon RX 5700 XT",
+   "gcnArchName": "gfx1010:xnack-"
+  },
+  {
+   "index": 1,
+   "name": "AMD Radeon RX 9070 XT",
+   "gcnArchName": "gfx1201"
+  },
+  {
+   "index": 2,
+   "name": "AMD Radeon(TM) Graphics",
+   "gcnArchName": "gfx1036"
+  }
+ ],
+ "verdict": "INT8 GEMM works on gfx1010 via: rocblas"
+}
+INT8_JSON_END
+PROGRESS label=fingerprint done=5 total=5 value=done
+
+=== ENV FINGERPRINT DONE ===
