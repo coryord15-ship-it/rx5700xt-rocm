@@ -1,0 +1,2398 @@
+# llama-cpp-build-rocm.py
+#
+# Joe Link job: RX 5700 XT (gfx1010 / RDNA1) rolling
+# queue, item 10 -- llama.cpp FROM-SOURCE BUILD,
+# ROCm/HIP backend.
+#
+# WHY: items 3b/3c are blocked on the lemonade-b1392
+# prebuilt llama.cpp, whose llama-speculative
+# access-violates (rc 3221225477) in its draft-mtp
+# init path even with a verified official MTP
+# sidecar. The pivot is a from-source upstream
+# llama.cpp build on Cory's PC. The toolchain check
+# (job 20261209-125346-llama-cpp-toolchain-check)
+# established: Vulkan build NOT READY (no Vulkan
+# SDK, no glslc/glslangValidator); ROCm build READY
+# (git 2.52.0, cmake present, Ninja 1.13.2 + Visual
+# Studio generator available, cl.exe/MSBuild
+# present, system hipcc on PATH whose --version
+# runs rc=0 with HIP 7.2.26024, 24 cores, D: has
+# 610 GB free), and NO existing llama.cpp checkout
+# in the searched locations.
+#
+# WHAT THIS JOB DOES (build + verify ONLY; it runs
+# no bench and no MTP test):
+#   Stage 0: fail-closed LM Studio gate (copied
+#     from mtp-sidecar-bench.py's fixed version),
+#     environment header, GPU clock/power sample.
+#   Stage 1: clone upstream llama.cpp
+#     (https://github.com/ggml-org/llama.cpp) with
+#     git --depth 1 into the NEW build area
+#     D:\YourProject\llama-cpp-build\src; record the
+#     exact commit (git rev-parse HEAD). If the
+#     folder already exists WITH a .git, verify its
+#     origin remote is that repo and REUSE it
+#     without pulling or overwriting (record the
+#     commit); if it exists WITHOUT a .git, fail
+#     closed -- nothing is deleted or overwritten.
+#   Stage 2: configure + build the HIP/ROCm backend
+#     with cmake: generator Ninja (verified present
+#     at runtime, else fail closed with the reason),
+#     -DGGML_HIP=ON, targets llama-cli,
+#     llama-speculative, llama-server, llama-bench,
+#     parallel -j with the CPU core count. The HIP
+#     architecture flag is NOT a guessed list: the
+#     gfx targets are derived from the display
+#     adapters present BY NAME (9070 XT -> gfx1201,
+#     5700 XT -> gfx1010) and whatever is passed is
+#     logged; CMAKE_HIP_ARCHITECTURES / offload-arch
+#     evidence is also read back from the configure
+#     output and CMakeCache.txt and recorded.
+#     Before configure, a bounded locator finds the
+#     HIP CMake package config (attempt 3, job
+#     20261209-133142: configure failed at
+#     ggml-hip/CMakeLists.txt find_package(hip)
+#     because CMake was never told where
+#     hipConfig.cmake lives; attempt 4, job
+#     20261209-133700: the first locator found no
+#     config in any of its roots). Candidate roots
+#     are derived ONLY from the hipcc path / its
+#     --version InstalledDir, the HIP_PATH /
+#     ROCM_PATH environment variables, the system
+#     HIP SDK under C:\Program Files\AMD\ROCm, the
+#     Python312 site-packages _rocm_sdk_* trees,
+#     and the project venvs' _rocm_sdk_core trees;
+#     each root is checked at lib/cmake/hip,
+#     lib/cmake, share/hip/cmake and cmake, then
+#     by ONE capped recursive sweep (max depth 5,
+#     max 20,000 entries per root), for
+#     hipConfig.cmake / hip-config.cmake /
+#     hip.cps. A .cmake find passes
+#     -Dhip_DIR=<config dir> and
+#     -DCMAKE_PREFIX_PATH=<candidate SDK root>; a
+#     CPS-only find passes CMAKE_PREFIX_PATH only
+#     (no hip_DIR is invented for a .cps file); no
+#     find fails stage 2 closed BEFORE configure
+#     with every searched location recorded in
+#     res["hip_cmake"] (no guessed paths).
+#   Stage 3: verify the built binaries: each
+#     binary's --help must run rc=0; llama-cli
+#     --list-devices must name BOTH cards (9070 XT
+#     and 5700 XT) -- the device mapping is recorded
+#     by name, indexes are never assumed. The
+#     llama-speculative --help spellings for
+#     --spec-type / draft-mtp / --model-draft (and
+#     the other bench flags) are checked with
+#     token-boundary matching and RECORDED -- that
+#     record is the evidence the blocked MTP retry
+#     item (3b/3c) needs. The MTP bench itself is
+#     NOT run here.
+#
+# TIME BUDGETS: clone timeout 1200 s; configure
+# timeout 900 s; build timeout ~4200 s, further
+# capped so the build ends no later than the soft
+# overall deadline of 6000 s elapsed
+# (build_timeout = min(4200, 6000 - elapsed)).
+# That soft deadline is re-checked between
+# stages: after clone, after configure, and after
+# the build / before stage 3. If it is hit after
+# the build, verification is skipped and the
+# result reports partial-with-binaries instead.
+# The 6000 s cap reserves time past it for stage
+# 3 + finish under the 7200 s Joe Link agent hard
+# cap: stage 3 worst case is 300 s (4x --help at
+# 60 s + --list-devices at 60 s) and the end GPU
+# sample in finish() is aggregate-bounded to
+# 120 s (see log_gpu_state), so the worst case is
+# 6000 + 300 + 120 = 6420 s, leaving margin for
+# RESULT_JSON emission before 7200 s. If the
+# build times out, the result reports partial
+# progress honestly -- which target binaries exist
+# -- and never claims success.
+#
+# VERDICT: "built + verified" ONLY if all 4
+# binaries exist, every --help runs rc=0, and
+# --list-devices names both cards. Anything less is
+# reported as partial / not-built with the missing
+# piece named.
+#
+# House rules: subprocess.run ONLY (no Popen, no
+# kill/terminate anywhere; a timeout is
+# subprocess.run's own, applied only to children
+# this script spawned); argv-form; stdin DEVNULL
+# for every child; PROGRESS lines
+# (label/done/total/value); stdlib only; ASCII
+# only; RESULT_JSON on every exit path; writes
+# ONLY inside the build area on D: (the clone and
+# the cmake build tree) -- this script writes no
+# other files; no process killing; LM Studio /
+# Unsloth state is never touched (the gate is a
+# read-only check; nothing is unloaded); devices
+# are verified by name before any claim.
+import json
+import os
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path, PureWindowsPath
+
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+LM_BASE = "http://127.0.0.1:1298"
+
+REPO_URL = "https://github.com/ggml-org/llama.cpp"
+BUILD_ROOT = Path(r"D:\YourProject\llama-cpp-build")
+SRC_DIR = BUILD_ROOT / "src"
+BUILD_DIR = BUILD_ROOT / "build-rocm"
+
+TARGETS = ["llama-cli", "llama-speculative",
+           "llama-server", "llama-bench"]
+
+# Display-adapter name needle -> gfx arch. Used ONLY
+# to derive the HIP architecture flag from the
+# devices actually present on this PC (by name,
+# from the registry adapter list in the env header);
+# it is never passed for a card that is not present.
+ARCH_BY_CARD_NEEDLE = [("9070", "gfx1201"),
+                       ("5700", "gfx1010")]
+
+CLONE_TIMEOUT_S = 1200
+CONFIGURE_TIMEOUT_S = 900
+BUILD_TIMEOUT_S = 4200
+TOOL_TIMEOUT_S = 120
+HELP_TIMEOUT_S = 60
+# Soft overall deadline (elapsed s): the build is
+# capped to end by this bound (see TIME BUDGETS in
+# the header) and deadline_hit() is re-checked
+# between stages, including after the build /
+# before stage 3. 6000 + VERIFY_RESERVE_S +
+# GPU_STATE_BUDGET_S = 6420 s < the 7200 s agent
+# hard cap, so a build ending at the deadline
+# still leaves room for stage 3, the bounded end
+# GPU sample, and RESULT_JSON emission.
+SOFT_DEADLINE_S = 6000
+# Stage 3 worst case: 4x --help at HELP_TIMEOUT_S
+# plus one --list-devices at HELP_TIMEOUT_S.
+VERIFY_RESERVE_S = 5 * HELP_TIMEOUT_S
+# Aggregate bound for ONE log_gpu_state() call
+# (start or end sample): all of its subcommands
+# together may take at most this long, however
+# many smi executables are found.
+GPU_STATE_BUDGET_S = 120
+GPU_STATE_CMD_TIMEOUT_S = 60
+START = time.time()
+
+TOTAL_STEPS = 6  # gate, env, clone, configure,
+                 # build, verify
+
+# Candidate venvs (context for the ROCm/torch lines
+# of the env header; same list the toolchain check
+# used).
+BASE = Path(r"D:\YourProject\gpu-driver-research\windows")
+CANDIDATE_VENVS = [
+    BASE / "venv-rocm10",
+    BASE / "gfx1010-test" / "venv-gfx1010",
+    BASE / "igpu-test" / "venv-igpu",
+]
+
+# llama-speculative flag spellings stage 3 records
+# for the MTP retry item. Token-boundary matched
+# against the binary's own --help, never assumed.
+SPEC_FLAG_CANDIDATES = {
+    "spec_type": ["--spec-type"],
+    "spec_type_value_draft_mtp": ["draft-mtp"],
+    "model_draft_long": ["--model-draft"],
+    "model_draft_short": ["-md"],
+    "model": ["-m", "--model"],
+    "device": ["-dev", "--device"],
+    "device_draft": ["--device-draft", "-devd",
+                     "--draft-device",
+                     "--spec-draft-device",
+                     "--spec-device-draft"],
+    "n_predict": ["-n", "--n-predict", "--predict"],
+    "gpu_layers": ["-ngl", "--gpu-layers",
+                   "--n-gpu-layers"],
+    "ctx_size": ["-c", "--ctx-size"],
+    "split_mode": ["-sm", "--split-mode"],
+}
+
+
+def log(msg=""):
+    print(msg, flush=True)
+
+
+def progress(label, done, total, value):
+    print("PROGRESS label=%s done=%d total=%d value=%s"
+          % (label, done, total, value), flush=True)
+
+
+def elapsed():
+    return time.time() - START
+
+
+def deadline_hit():
+    return elapsed() > SOFT_DEADLINE_S
+
+
+def file_size_or_none(path):
+    try:
+        return Path(path).stat().st_size
+    except Exception:
+        return None
+
+
+# ---------------- subprocess helper ----------------
+
+def run_capture(exe, args, timeout_s, cwd=None,
+                env=None):
+    """Run one child process this script spawned and
+    capture combined output. subprocess.run's timeout
+    applies only to that child -- nothing else on the
+    machine is ever touched. stdin is DEVNULL for
+    every child, so no child can block on console
+    input. Returns (rc, output); rc is None on
+    timeout or spawn error. `env` is optional: when
+    None (the default) subprocess.run inherits this
+    process's environment exactly as before; when a
+    dict is passed it is used as the child's complete
+    environment."""
+    try:
+        p = subprocess.run([str(exe)] + list(args),
+                           capture_output=True, text=True,
+                           stdin=subprocess.DEVNULL,
+                           timeout=timeout_s,
+                           env=env,
+                           cwd=str(cwd) if cwd else None)
+        return p.returncode, (p.stdout or "") + (p.stderr or "")
+    except subprocess.TimeoutExpired as e:
+        out = ""
+        if e.stdout:
+            out += e.stdout.decode("utf-8", "replace") \
+                if isinstance(e.stdout, bytes) else e.stdout
+        if e.stderr:
+            out += e.stderr.decode("utf-8", "replace") \
+                if isinstance(e.stderr, bytes) else e.stderr
+        return None, out + "\n[TIMEOUT after %ds]" % timeout_s
+    except Exception as e:
+        return None, "ERROR: %r" % (e,)
+
+
+def first_line(text, limit=300):
+    for ln in (text or "").splitlines():
+        if ln.strip():
+            return ln.strip()[:limit]
+    return ""
+
+
+def log_tail(out, n=40):
+    for line in (out or "").strip().splitlines()[-n:]:
+        log("    %s" % line.rstrip())
+
+
+def tail_text(out, n=4000):
+    text = out or ""
+    return text[-n:] if len(text) > n else text
+
+
+# ---------------- LM Studio gate ----------------
+# Copied from mtp-sidecar-bench.py's fixed version:
+# clear ONLY on a well-formed 200 listing no loaded
+# model, or a definitive connection-refused on
+# 127.0.0.1:1298; every other outcome is
+# "indeterminate" and callers MUST abort on it.
+
+def lm_loaded_models():
+    """Fail-closed LM Studio gate check.
+
+    Returns (status, detail) where status is one of:
+      "loaded"       -- positively established that a
+                        model is loaded; detail is the
+                        list of loaded model ids.
+      "clear"        -- positively established that no
+                        model is loaded (a well-formed
+                        response listing no loaded
+                        model, or LM Studio definitively
+                        not running; see below).
+      "indeterminate" -- the check cannot establish
+                        the state; detail is the reason.
+                        Callers MUST abort on this.
+
+    A connection-refused error on the LM Studio port
+    counts as "clear" (not running): LM Studio serves
+    its API from that exact loopback port, so a
+    refusal means no process is listening there at
+    all, hence no LM Studio model can be loaded and
+    competing for VRAM. Every other failure -- any
+    HTTP error status, a timeout, a malformed or
+    structurally unexpected response, or any other
+    exception -- is ambiguous (the server might be
+    running with a model loaded) and is therefore
+    "indeterminate", never "clear".
+    """
+    import errno
+    import socket
+    try:
+        req = urllib.request.Request(
+            LM_BASE + "/api/v0/models",
+            headers={"Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            status_code = getattr(r, "status", None)
+            if status_code is not None \
+                    and status_code != 200:
+                return "indeterminate", (
+                    "LM Studio API returned HTTP %s"
+                    % status_code)
+            raw = r.read().decode("utf-8")
+        data = json.loads(raw)
+        if not isinstance(data, dict) \
+                or not isinstance(data.get("data"), list):
+            return "indeterminate", (
+                "LM Studio API response malformed: "
+                "expected an object with a 'data' list")
+        loaded = []
+        for m in data["data"]:
+            if not isinstance(m, dict):
+                return "indeterminate", (
+                    "LM Studio API response malformed: "
+                    "model entry is not an object")
+            if m.get("state") == "loaded":
+                loaded.append(m.get("id"))
+        if loaded:
+            return "loaded", loaded
+        return "clear", []
+    except urllib.error.HTTPError as e:
+        # The server answered but with an error status:
+        # its model state is unknown, not "clear".
+        log("  LM Studio API check failed: %r" % (e,))
+        return "indeterminate", (
+            "LM Studio API HTTP error: %r" % (e,))
+    except urllib.error.URLError as e:
+        reason = getattr(e, "reason", None)
+        # Definitive connection-refused only: see the
+        # docstring justification above.
+        if isinstance(reason, ConnectionRefusedError) \
+                or getattr(reason, "errno", None) in (
+                    errno.ECONNREFUSED, 10061):
+            log("  LM Studio API unreachable "
+                "(connection refused): LM Studio is "
+                "not running on %s" % LM_BASE)
+            return "clear", []
+        log("  LM Studio API check failed: %r" % (e,))
+        return "indeterminate", (
+            "LM Studio API unreachable, state unknown: "
+            "%r" % (e,))
+    except (TimeoutError, socket.timeout) as e:
+        log("  LM Studio API check failed: %r" % (e,))
+        return "indeterminate", (
+            "LM Studio API timed out: %r" % (e,))
+    except Exception as e:
+        log("  LM Studio API check failed: %r" % (e,))
+        return "indeterminate", (
+            "LM Studio API check failed: %r" % (e,))
+
+
+# ---------------- environment header ----------------
+
+def registry_display_adapters():
+    adapters = []
+    try:
+        import winreg
+    except Exception as e:
+        log("  registry adapters: winreg unavailable: %r"
+            % (e,))
+        return adapters
+    try:
+        base = winreg.OpenKey(
+            winreg.HKEY_LOCAL_MACHINE,
+            r"SYSTEM\CurrentControlSet\Control\Class"
+            r"\{4d36e968-e325-11ce-bfc1-08002be10318}")
+    except Exception as e:
+        log("  registry adapters: class key unavailable: "
+            "%r" % (e,))
+        return adapters
+    i = 0
+    try:
+        while len(adapters) < 32:
+            try:
+                sub = winreg.EnumKey(base, i)
+            except OSError:
+                break
+            i += 1
+            try:
+                sk = winreg.OpenKey(base, sub)
+                try:
+                    desc = winreg.QueryValueEx(
+                        sk, "DriverDesc")[0]
+                    ver = winreg.QueryValueEx(
+                        sk, "DriverVersion")[0]
+                finally:
+                    winreg.CloseKey(sk)
+            except Exception:
+                continue
+            adapters.append({"name": str(desc),
+                             "driver": str(ver)})
+    finally:
+        try:
+            winreg.CloseKey(base)
+        except Exception:
+            pass
+    return adapters
+
+
+def driver_via_cim():
+    ps = ("Get-CimInstance Win32_VideoController | "
+          "Select-Object Name,DriverVersion,"
+          "AdapterRAM,VideoProcessor | Format-List")
+    rc, out = run_capture("powershell",
+                          ["-NoProfile", "-Command", ps],
+                          60)
+    body = (out or "").strip()
+    if rc is None or not body or body.startswith("ERROR"):
+        return [], ("unavailable (rc=%s): %s"
+                    % (rc, body[:200] if body
+                       else "no output"))
+    return [ln.rstrip() for ln in body.splitlines()
+            if ln.strip()], "ok"
+
+
+def torch_probe_for(python_exe, label):
+    """Bounded torch/ROCm version probe for one
+    interpreter. Returns a dict; absence of torch is
+    recorded, never treated as an error."""
+    if python_exe is None or not Path(python_exe).is_file():
+        return {"label": label, "python": None,
+                "torch": None, "hip": None,
+                "detail": "interpreter not present"}
+    rc, out = run_capture(
+        python_exe,
+        ["-c",
+         "import torch; print(torch.__version__); "
+         "print(getattr(torch.version, 'hip', None)); "
+         "print(torch.cuda.is_available() "
+         "if hasattr(torch, 'cuda') else 'n/a')"],
+        TOOL_TIMEOUT_S)
+    lines = [ln.strip() for ln in (out or "").splitlines()
+             if ln.strip()]
+    if rc == 0 and lines:
+        return {"label": label, "python": str(python_exe),
+                "torch": lines[0],
+                "hip": lines[1] if len(lines) > 1 else None,
+                "detail": "ok (rc=0)"}
+    return {"label": label, "python": str(python_exe),
+            "torch": None, "hip": None,
+            "detail": ("unavailable (rc=%s): %s"
+                       % (rc, (out or "").strip()[:200]))}
+
+
+def print_env_header(adapters):
+    log("=== ENVIRONMENT ===")
+    log("  os: %s" % platform.platform())
+    try:
+        log("  win32_ver: %s" % (platform.win32_ver(),))
+    except Exception as e:
+        log("  win32_ver: unavailable: %r" % (e,))
+    log("  python (this script, stdlib only): %s (%s)"
+        % (sys.version.split()[0], sys.executable))
+    log("  script (input file): %s (%s bytes)"
+        % (os.path.abspath(__file__),
+           file_size_or_none(__file__)))
+    log("  HIP_PATH env: %s" % os.environ.get("HIP_PATH"))
+    log("  ROCM_PATH env: %s" % os.environ.get("ROCM_PATH"))
+    hipcc_path = shutil.which("hipcc")
+    log("  hipcc on PATH: %s" % hipcc_path)
+    hipcc_info = {"path": hipcc_path, "rc": None,
+                  "version_head": None}
+    if hipcc_path:
+        rc, out = run_capture(hipcc_path, ["--version"],
+                              TOOL_TIMEOUT_S)
+        hipcc_info["rc"] = rc
+        hipcc_info["version_head"] = (out or "").strip()[:500]
+        log("  hipcc --version (rc=%s): %s"
+            % (rc, first_line(out)))
+    log("  candidate venvs:")
+    torch_probes = []
+    for v in CANDIDATE_VENVS:
+        py = v / "Scripts" / "python.exe"
+        log("    venv: %s (present=%s)"
+            % (v, v.is_dir()))
+        probe = torch_probe_for(
+            py if py.is_file() else None, str(v))
+        torch_probes.append(probe)
+        log("    torch probe [%s]: torch=%s hip=%s (%s)"
+            % (probe["label"], probe["torch"],
+               probe["hip"], probe["detail"]))
+    self_probe = torch_probe_for(sys.executable,
+                                 "this interpreter")
+    torch_probes.append(self_probe)
+    log("    torch probe [this interpreter]: torch=%s "
+        "hip=%s (%s)" % (self_probe["torch"],
+                         self_probe["hip"],
+                         self_probe["detail"]))
+    if adapters:
+        for a in adapters:
+            log("  driver (registry): %s | driver %s"
+                % (a["name"], a["driver"]))
+    else:
+        log("  driver (registry): no adapters read")
+    cim_lines, cim_detail = driver_via_cim()
+    if cim_lines:
+        for ln in cim_lines:
+            log("  driver (CIM): %s" % ln)
+    else:
+        log("  driver (CIM): %s" % cim_detail)
+    try:
+        usage = shutil.disk_usage("D:\\")
+        log("  disk D:: %.1f GB free of %.1f GB"
+            % (usage.free / 1e9, usage.total / 1e9))
+        disk_free_gb = usage.free / 1e9
+    except Exception as e:
+        log("  disk D:: unavailable: %r" % (e,))
+        disk_free_gb = None
+    log("  CPU logical cores (os.cpu_count): %s"
+        % os.cpu_count())
+    return {"hipcc": hipcc_info,
+            "torch_probes": torch_probes,
+            "cim_lines": cim_lines,
+            "disk_free_gb": disk_free_gb,
+            "cpu_cores": os.cpu_count()}
+
+
+# ---------------- GPU clock / power ----------------
+# Same bounded attempt as the toolchain check: the
+# project venvs' amdsmi/rocm-smi if present, else an
+# in-band "unavailable" (the standing result on this
+# PC -- reported, never faked).
+
+def find_smi_exes():
+    found = []
+    for root in [str(v) for v in CANDIDATE_VENVS]:
+        for rel in (r"Lib\site-packages\_rocm_sdk_core"
+                    r"\bin\amdsmi.exe",
+                    r"Lib\site-packages\_rocm_sdk_core"
+                    r"\bin\rocm-smi.exe",
+                    r"Scripts\amdsmi.exe",
+                    r"Scripts\rocm-smi.exe"):
+            p = os.path.join(root, rel)
+            if os.path.exists(p):
+                found.append(p)
+    return found
+
+
+def log_gpu_state(tag):
+    log("--- GPU clock/power state (%s) ---" % tag)
+    exes = find_smi_exes()
+    if not exes:
+        msg = ("unavailable: no amdsmi/rocm-smi "
+               "executable found in the project venvs; "
+               "clock + power state cannot be sampled "
+               "on this run")
+        log("  GPU clock/power: %s" % msg)
+        return msg
+    captured = []
+    # Aggregate time bound: every subcommand in
+    # this call shares the GPU_STATE_BUDGET_S
+    # budget, so the end sample in finish() can
+    # never eat the margin reserved for emitting
+    # RESULT_JSON before the 7200 s agent cap.
+    sample_start = time.time()
+    budget_spent = False
+    for exe in exes:
+        if budget_spent:
+            break
+        for sub in ("showclocks", "metric"):
+            remaining = GPU_STATE_BUDGET_S - (
+                time.time() - sample_start)
+            if remaining < 1:
+                log("  GPU clock/power: aggregate "
+                    "budget %ds exhausted; remaining "
+                    "samples skipped"
+                    % GPU_STATE_BUDGET_S)
+                budget_spent = True
+                break
+            rc, out = run_capture(
+                exe, [sub],
+                int(min(GPU_STATE_CMD_TIMEOUT_S,
+                        remaining)))
+            body = (out or "").strip()
+            log("  [%s %s rc=%s]" % (exe, sub, rc))
+            if body:
+                for ln in body.splitlines()[:40]:
+                    log("    %s" % ln.rstrip())
+                captured.append("%s %s" % (exe, sub))
+            else:
+                log("    (no output)")
+    if captured:
+        return "captured via " + "; ".join(captured)
+    msg = ("unavailable: amdsmi/rocm-smi executables "
+           "were found but produced no clock/power "
+           "output")
+    log("  GPU clock/power: %s" % msg)
+    return msg
+
+
+# ---------------- result emission ----------------
+
+def emit_result(summary):
+    """Emit RESULT_JSON; on serialise failure fall
+    back to a minimal line so this job never dies
+    silently."""
+    try:
+        log("RESULT_JSON " + json.dumps(summary))
+        return
+    except Exception as e:
+        log("  emit_result: full summary failed to "
+            "serialise: %r" % (e,))
+    try:
+        log("RESULT_JSON " + json.dumps({
+            "item": "10-llama-cpp-build-rocm",
+            "status": "blocked",
+            "verdict": ("not-built: RESULT_JSON "
+                        "serialise error in parent")}))
+    except Exception:
+        print("RESULT_JSON status=blocked "
+              "verdict=not-built: emit_result failed",
+              flush=True)
+
+
+def finish(summary, gpu_start):
+    """Sample the end GPU state, attach timing, emit
+    RESULT_JSON, and return 0. Every exit path after
+    stage 0 goes through here so the end sample and
+    the RESULT_JSON are never skipped. The end
+    sample is aggregate-bounded by
+    GPU_STATE_BUDGET_S (see log_gpu_state), so it
+    cannot push emission past the agent hard cap."""
+    summary["gpu_state_start"] = gpu_start
+    summary["gpu_state_end"] = log_gpu_state("end")
+    summary["elapsed_s"] = round(elapsed(), 1)
+    emit_result(summary)
+    log("=== LLAMA.CPP ROCM BUILD DONE (verdict: %s) ==="
+        % summary.get("verdict"))
+    return 0
+
+
+# ---------------- stage 1: clone / reuse ----------------
+
+def normalize_remote(url):
+    u = (url or "").strip().lower()
+    if u.endswith("/"):
+        u = u[:-1]
+    if u.endswith(".git"):
+        u = u[:-4]
+    return u
+
+
+def git_head_commit(git_exe):
+    rc, out = run_capture(
+        git_exe, ["-C", str(SRC_DIR), "rev-parse", "HEAD"],
+        TOOL_TIMEOUT_S)
+    if rc == 0:
+        commit = (out or "").strip().splitlines()
+        if commit and re.fullmatch(r"[0-9a-f]{7,64}",
+                                   commit[0].strip()):
+            return commit[0].strip()
+    return None
+
+
+def stage_clone(git_exe):
+    """Returns (ok, detail_dict). Reuse rules are
+    fail-closed: an existing src folder is reused
+    ONLY when it carries a .git whose origin remote
+    is the upstream repo; an existing folder without
+    a .git (or with a different origin) aborts the
+    job -- nothing is deleted, pulled, or
+    overwritten."""
+    log("=== STAGE 1: clone upstream llama.cpp ===")
+    info = {"src_dir": str(SRC_DIR), "reused": False,
+            "commit": None, "origin": None}
+    try:
+        BUILD_ROOT.mkdir(parents=True, exist_ok=True)
+    except Exception as e:
+        info["detail"] = ("cannot create build root "
+                          "%s: %r" % (BUILD_ROOT, e))
+        log("  %s" % info["detail"])
+        return False, info
+    if SRC_DIR.exists() and not SRC_DIR.is_dir():
+        info["detail"] = ("%s exists and is not a "
+                          "directory; failing closed"
+                          % SRC_DIR)
+        log("  %s" % info["detail"])
+        return False, info
+    if SRC_DIR.is_dir():
+        if not (SRC_DIR / ".git").exists():
+            info["detail"] = (
+                "%s already exists WITHOUT a .git; "
+                "failing closed (nothing overwritten "
+                "or deleted)" % SRC_DIR)
+            log("  %s" % info["detail"])
+            return False, info
+        rc, out = run_capture(
+            git_exe, ["-C", str(SRC_DIR), "remote",
+                      "get-url", "origin"], TOOL_TIMEOUT_S)
+        origin = (out or "").strip() if rc == 0 else None
+        info["origin"] = origin
+        log("  existing checkout origin: %s (rc=%s)"
+            % (origin, rc))
+        if normalize_remote(origin) != normalize_remote(REPO_URL):
+            info["detail"] = (
+                "existing checkout at %s has origin "
+                "%r, not %s; failing closed (not our "
+                "clone to reuse)" % (SRC_DIR, origin,
+                                     REPO_URL))
+            log("  %s" % info["detail"])
+            return False, info
+        commit = git_head_commit(git_exe)
+        info["commit"] = commit
+        info["reused"] = True
+        if commit is None:
+            info["detail"] = (
+                "existing checkout verified as %s but "
+                "git rev-parse HEAD gave no commit; "
+                "failing closed" % REPO_URL)
+            log("  %s" % info["detail"])
+            return False, info
+        info["detail"] = ("existing upstream checkout "
+                          "reused WITHOUT pulling: "
+                          "commit %s" % commit)
+        log("  %s" % info["detail"])
+        return True, info
+    progress("clone", 0, 2, "git-clone-depth-1")
+    rc, out = run_capture(
+        git_exe, ["clone", "--depth", "1", REPO_URL,
+                  str(SRC_DIR)], CLONE_TIMEOUT_S)
+    log("  git clone rc=%s" % rc)
+    log_tail(out, 20)
+    if rc != 0:
+        info["detail"] = ("git clone failed (rc=%s); "
+                          "see log tail above" % rc)
+        info["clone_output_tail"] = tail_text(out)
+        return False, info
+    progress("clone", 1, 2, "rev-parse")
+    commit = git_head_commit(git_exe)
+    info["commit"] = commit
+    if commit is None:
+        info["detail"] = ("clone completed but git "
+                          "rev-parse HEAD gave no "
+                          "commit; failing closed")
+        return False, info
+    info["detail"] = ("cloned upstream llama.cpp "
+                      "(--depth 1) at commit %s"
+                      % commit)
+    log("  %s" % info["detail"])
+    progress("clone", 2, 2, "ok")
+    return True, info
+
+
+# ---------------- stage 2: configure + build ----------------
+
+def derive_hip_archs(adapters):
+    """Derive gfx targets from the display adapters
+    present BY NAME. Returns (archs, evidence): one
+    arch per known card needle found in an adapter
+    name, in ARCH_BY_CARD_NEEDLE order."""
+    archs = []
+    evidence = []
+    names = [a.get("name", "") for a in adapters]
+    for needle, arch in ARCH_BY_CARD_NEEDLE:
+        hit = next((n for n in names if needle in n),
+                   None)
+        if hit is not None:
+            archs.append(arch)
+            evidence.append("%s -> %s (adapter: %s)"
+                            % (needle, arch, hit))
+    return archs, evidence
+
+
+def arch_evidence_from(text, label):
+    """Collect arch-bearing lines from a build log:
+    any line mentioning CMAKE_HIP_ARCHITECTURES,
+    AMDGPU_TARGETS, offload-arch, or a gfx target.
+    Bounded to the first 40 matching lines."""
+    hits = []
+    for ln in (text or "").splitlines():
+        low = ln.lower()
+        if ("cmake_hip_architectures" in low
+                or "amdgpu_targets" in low
+                or "offload-arch" in low
+                or "gfx1" in low or "gfx9" in low):
+            hits.append(ln.strip()[:300])
+        if len(hits) >= 40:
+            break
+    if hits:
+        log("  arch evidence (%s):" % label)
+        for h in hits:
+            log("    %s" % h)
+    return hits
+
+
+def read_cmake_cache_archs():
+    """Read the arch lines out of CMakeCache.txt in
+    the build tree (a file inside this job's own
+    build area). Returns the matching lines."""
+    cache = BUILD_DIR / "CMakeCache.txt"
+    hits = []
+    try:
+        text = cache.read_text(encoding="utf-8",
+                               errors="replace")
+    except Exception as e:
+        log("  CMakeCache.txt unreadable: %r" % (e,))
+        return hits
+    for ln in text.splitlines():
+        low = ln.lower()
+        if ("hip_architectures" in low
+                or "amdgpu_targets" in low
+                or "gpu_targets" in low):
+            hits.append(ln.strip()[:300])
+    if hits:
+        log("  arch evidence (CMakeCache.txt):")
+        for h in hits:
+            log("    %s" % h)
+    return hits
+
+
+def find_binary(name):
+    """Locate one built binary: llama.cpp puts its
+    executables in <build>/bin, with <build> itself
+    as the fallback. Returns a Path or None."""
+    for cand in (BUILD_DIR / "bin" / (name + ".exe"),
+                 BUILD_DIR / (name + ".exe")):
+        if cand.is_file():
+            return cand
+    return None
+
+
+def existing_targets():
+    return {t: (str(find_binary(t))
+                if find_binary(t) else None)
+            for t in TARGETS}
+
+
+VSWHERE = Path(r"C:\Program Files (x86)\Microsoft "
+               r"Visual Studio\Installer\vswhere.exe")
+
+
+def vs_installations():
+    """Visual Studio installs via vswhere (if
+    present): all installs, and the subset carrying
+    the VC C++ tools component. Adapted from
+    llama-cpp-toolchain-check.py's proven search.
+    Returns (present, all_paths, vc_tool_paths)."""
+    if not VSWHERE.is_file():
+        log("  vswhere: NOT FOUND at %s" % VSWHERE)
+        return False, [], []
+    log("  vswhere: %s" % VSWHERE)
+    rc, out = run_capture(
+        VSWHERE, ["-all", "-property",
+                  "installationPath"], TOOL_TIMEOUT_S)
+    all_paths = [ln.strip()
+                 for ln in (out or "").splitlines()
+                 if ln.strip()]
+    log("    all installs (rc=%s): %s" % (rc, all_paths))
+    rc2, out2 = run_capture(
+        VSWHERE, ["-products", "*", "-requires",
+                  "Microsoft.VisualStudio.Component."
+                  "VC.Tools.x86.x64",
+                  "-property", "installationPath"],
+        TOOL_TIMEOUT_S)
+    vc_paths = [ln.strip()
+                for ln in (out2 or "").splitlines()
+                if ln.strip()]
+    log("    installs with VC Tools x86.x64 (rc=%s): "
+        "%s" % (rc2, vc_paths))
+    return True, all_paths, vc_paths
+
+
+def cl_under_vs(vs_paths):
+    """Bounded cl.exe search under VS installs:
+    <install>/VC/Tools/MSVC/<ver>/bin/Hostx64/x64/
+    cl.exe preferred (plus Hostx64/x86 / Hostx86/x64
+    / Hostx86/x86). The MSVC version level is one
+    capped listing. Same pattern as the toolchain
+    check."""
+    hits = []
+    for vs in vs_paths:
+        msvc_root = Path(vs) / "VC" / "Tools" / "MSVC"
+        if not msvc_root.is_dir():
+            log("    no VC Tools MSVC dir under %s" % vs)
+            continue
+        try:
+            vers = sorted(msvc_root.iterdir(),
+                          key=lambda e: e.name)
+        except Exception as e:
+            log("    MSVC listing failed under %s: %r"
+                % (vs, e))
+            continue
+        for ver in vers[:8]:
+            for host in (r"bin\Hostx64\x64",
+                         r"bin\Hostx64\x86",
+                         r"bin\Hostx86\x64",
+                         r"bin\Hostx86\x86"):
+                p = ver / host / "cl.exe"
+                if p.is_file():
+                    hits.append(str(p))
+                    log("    cl.exe candidate: %s" % p)
+    return hits
+
+
+def locate_probed_cl():
+    """Locate AND probe an MSVC cl.exe: vswhere
+    finds the VS installs, the MSVC Tools tree
+    under them yields cl.exe candidates
+    (Hostx64/x64 first), and each candidate is run
+    with no args so its rc + banner are recorded --
+    exactly the probe the toolchain check ran on
+    the under-VS cl (banner, rc=0). Returns
+    (cl_path, probe) where probe carries the
+    winning candidate's rc + banner line, or
+    (None, probe) with every candidate's probe
+    recorded when none qualifies. A candidate
+    counts ONLY on probe evidence: rc == 0 AND a
+    non-empty banner line; mere presence on disk
+    does not count."""
+    _present, vs_all, vs_vc = vs_installations()
+    hits = cl_under_vs(vs_vc or vs_all)
+    probe = {"candidates": [], "rc": None,
+             "banner": None, "searched_installs":
+             vs_vc or vs_all}
+    for cand in hits:
+        rc, out = run_capture(cand, [], TOOL_TIMEOUT_S)
+        banner = first_line(out)
+        log("    cl probe: %s -> rc=%s, banner: %s"
+            % (cand, rc, banner))
+        probe["candidates"].append(
+            {"path": cand, "rc": rc, "banner": banner})
+        if rc == 0 and banner:
+            probe["rc"] = rc
+            probe["banner"] = banner
+            return cand, probe
+    return None, probe
+
+
+WINDOWS_SDK_ROOT = Path(r"C:\Program Files (x86)"
+                        r"\Windows Kits\10")
+
+
+def _version_key(name):
+    """Sort key for a dotted version folder name:
+    numeric components compare numerically, anything
+    else sorts as -1 in its slot. Used ONLY to pick
+    the highest Windows SDK version folder."""
+    parts = []
+    for piece in str(name).split("."):
+        try:
+            parts.append(int(piece))
+        except Exception:
+            parts.append(-1)
+    return parts
+
+
+def locate_windows_sdk():
+    """Locate the Windows SDK: under
+    <SDK root>/bin, pick the highest versioned
+    subfolder containing BOTH x64/rc.exe and
+    x64/mt.exe. Returns (info, error): on success
+    info carries version, bin_x64, rc_exe, mt_exe and
+    the SDK root; on failure info is the partial
+    record and error names what was not found."""
+    info = {"sdk_root": str(WINDOWS_SDK_ROOT),
+            "bin_root": str(WINDOWS_SDK_ROOT / "bin"),
+            "version": None, "bin_x64": None,
+            "rc_exe": None, "mt_exe": None,
+            "candidates_seen": []}
+    bin_root = WINDOWS_SDK_ROOT / "bin"
+    if not bin_root.is_dir():
+        return info, ("Windows SDK bin root NOT FOUND: "
+                      "%s" % bin_root)
+    try:
+        entries = sorted(bin_root.iterdir(),
+                         key=lambda e: _version_key(e.name),
+                         reverse=True)
+    except Exception as e:
+        return info, ("Windows SDK bin root listing "
+                      "failed (%s): %r" % (bin_root, e))
+    for entry in entries:
+        if not entry.is_dir():
+            continue
+        rc_exe = entry / "x64" / "rc.exe"
+        mt_exe = entry / "x64" / "mt.exe"
+        has_both = rc_exe.is_file() and mt_exe.is_file()
+        info["candidates_seen"].append(
+            {"version": entry.name,
+             "rc_exe": str(rc_exe),
+             "rc_present": rc_exe.is_file(),
+             "mt_exe": str(mt_exe),
+             "mt_present": mt_exe.is_file()})
+        log("    SDK bin candidate %s: rc.exe=%s "
+            "mt.exe=%s" % (entry.name, rc_exe.is_file(),
+                           mt_exe.is_file()))
+        if has_both and info["version"] is None:
+            info["version"] = entry.name
+            info["bin_x64"] = str(entry / "x64")
+            info["rc_exe"] = str(rc_exe)
+            info["mt_exe"] = str(mt_exe)
+    if info["version"] is None:
+        return info, (
+            "no Windows SDK version folder under %s "
+            "contains BOTH x64/rc.exe and x64/mt.exe "
+            "(candidates seen: %s)"
+            % (bin_root, info["candidates_seen"]))
+    log("  Windows SDK: version %s, bin x64: %s"
+        % (info["version"], info["bin_x64"]))
+    log("  Windows SDK rc.exe: %s" % info["rc_exe"])
+    log("  Windows SDK mt.exe: %s" % info["mt_exe"])
+    return info, None
+
+
+def derive_msvc_paths(cl_path):
+    """Derive the MSVC install layout from the
+    already-probed cl.exe path. cl lives at
+    <VS>/VC/Tools/MSVC/<ver>/bin/Hostx64/x64/cl.exe:
+    the MSVC <ver> root is four levels up from the
+    cl bin dir (../../.. from bin/Hostx64/x64 reaches
+    <ver> via bin -> Hostx64's parent chain; here
+    computed by anchoring on the 'MSVC' path
+    component so a layout surprise fails loudly
+    instead of silently producing wrong paths), and
+    the VS install root is the parent of the VC
+    folder. Returns (info, error)."""
+    info = {"cl_path": str(cl_path),
+            "cl_bin_dir": str(Path(cl_path).parent),
+            "msvc_root": None, "msvc_version": None,
+            "vs_root": None, "msvc_include": None,
+            "msvc_lib_x64": None}
+    parts = Path(cl_path).parts
+    # Anchor on the VC/Tools/MSVC component triple.
+    anchor = None
+    for i in range(len(parts) - 2):
+        if (parts[i].lower() == "vc"
+                and parts[i + 1].lower() == "tools"
+                and parts[i + 2].lower() == "msvc"):
+            anchor = i
+            break
+    if anchor is None or anchor + 3 >= len(parts):
+        return info, (
+            "cannot derive MSVC root from cl path %s: "
+            "no VC/Tools/MSVC/<ver> components found"
+            % cl_path)
+    msvc_root = Path(*parts[:anchor + 4])
+    vs_root = Path(*parts[:anchor])
+    info["msvc_root"] = str(msvc_root)
+    info["msvc_version"] = parts[anchor + 3]
+    info["vs_root"] = str(vs_root)
+    info["msvc_include"] = str(msvc_root / "include")
+    info["msvc_lib_x64"] = str(msvc_root / "lib" / "x64")
+    log("  MSVC root (derived from cl path): %s "
+        "(version %s)" % (msvc_root, parts[anchor + 3]))
+    log("  VS install root (derived): %s" % vs_root)
+    return info, None
+
+
+def build_dev_env(cl_path):
+    """Build the developer environment vcvars would
+    normally provide, deterministically and WITHOUT
+    invoking vcvars or any cmd wrapper (attempt 2,
+    job 20261209-132158: configure found MSVC but the
+    test LINK failed because CMake's vs_link_exe
+    invoked `rc` -- the Windows resource compiler --
+    which lives in the Windows SDK and is only on
+    PATH under vcvars; CMAKE_MT was likewise
+    NOTFOUND. The same gap threatens INCLUDE/LIB for
+    real compiles). Returns (env, info, error):
+    every component path is existence-checked and
+    logged; ANY missing component returns error
+    naming it and env=None -- no partial env is ever
+    handed to a child silently."""
+    info = {"sdk": None, "msvc": None,
+            "components": {}, "path_prepend": [],
+            "include": None, "lib": None}
+    sdk, err = locate_windows_sdk()
+    info["sdk"] = sdk
+    if err:
+        return None, info, err
+    msvc, err = derive_msvc_paths(cl_path)
+    info["msvc"] = msvc
+    if err:
+        return None, info, err
+    ver = sdk["version"]
+    sdk_inc = WINDOWS_SDK_ROOT / "Include" / ver
+    sdk_lib = WINDOWS_SDK_ROOT / "Lib" / ver
+    components = {
+        "cl_bin_dir (Hostx64/x64)": Path(cl_path).parent,
+        "sdk_bin_x64": Path(sdk["bin_x64"]),
+        "rc_exe": Path(sdk["rc_exe"]),
+        "mt_exe": Path(sdk["mt_exe"]),
+        "msvc_include": Path(msvc["msvc_include"]),
+        "msvc_lib_x64": Path(msvc["msvc_lib_x64"]),
+        "sdk_include_ucrt": sdk_inc / "ucrt",
+        "sdk_include_um": sdk_inc / "um",
+        "sdk_include_shared": sdk_inc / "shared",
+        "sdk_lib_ucrt_x64": sdk_lib / "ucrt" / "x64",
+        "sdk_lib_um_x64": sdk_lib / "um" / "x64",
+    }
+    for label, path in components.items():
+        present = path.is_dir() if label.endswith(
+            ("bin_dir (Hostx64/x64)", "sdk_bin_x64",
+             "msvc_include", "msvc_lib_x64",
+             "sdk_include_ucrt", "sdk_include_um",
+             "sdk_include_shared", "sdk_lib_ucrt_x64",
+             "sdk_lib_um_x64")) else path.is_file()
+        info["components"][label] = {
+            "path": str(path), "present": bool(present)}
+        log("  dev env component %-24s %s (present=%s)"
+            % (label, path, present))
+        if not present:
+            return None, info, (
+                "developer environment component "
+                "MISSING: %s = %s; failing stage 2 "
+                "closed (no partial env passed)"
+                % (label, path))
+    path_prepend = [str(Path(cl_path).parent),
+                    sdk["bin_x64"]]
+    include_dirs = [msvc["msvc_include"],
+                    str(sdk_inc / "ucrt"),
+                    str(sdk_inc / "um"),
+                    str(sdk_inc / "shared")]
+    lib_dirs = [msvc["msvc_lib_x64"],
+                str(sdk_lib / "ucrt" / "x64"),
+                str(sdk_lib / "um" / "x64")]
+    env = dict(os.environ)
+    old_path = env.get("PATH", "")
+    env["PATH"] = ";".join(
+        path_prepend + ([old_path] if old_path else []))
+    env["INCLUDE"] = ";".join(include_dirs)
+    env["LIB"] = ";".join(lib_dirs)
+    info["path_prepend"] = path_prepend
+    info["include"] = env["INCLUDE"]
+    info["lib"] = env["LIB"]
+    log("  dev env PATH prepend: %s" % path_prepend)
+    log("  dev env INCLUDE: %s" % env["INCLUDE"])
+    log("  dev env LIB: %s" % env["LIB"])
+    return env, info, None
+
+
+def probe_toolchain(cl_path, dev_env):
+    """Pre-configure toolchain probe: compile+link a
+    trivial C file with the located cl.exe under the
+    constructed env, inside the build tree (this
+    job's own build area). Proves the env end-to-end
+    -- headers, libs, and the rc/mt-adjacent link
+    step CMake's test compile needs -- BEFORE cmake
+    runs. Returns (ok, info): ok only on rc=0 AND
+    the probe exe existing on disk."""
+    info = {"src": None, "exe": None, "rc": None,
+            "output_tail": None}
+    probe_src = BUILD_DIR / "toolchain-probe.c"
+    probe_exe = BUILD_DIR / "toolchain-probe.exe"
+    probe_obj = BUILD_DIR / "toolchain-probe.obj"
+    info["src"] = str(probe_src)
+    info["exe"] = str(probe_exe)
+    try:
+        probe_src.write_text(
+            "int main(void) { return 0; }\n",
+            encoding="ascii")
+    except Exception as e:
+        info["output_tail"] = ("cannot write probe "
+                               "source %s: %r"
+                               % (probe_src, e))
+        log("  toolchain probe: %s" % info["output_tail"])
+        return False, info
+    for stale in (probe_exe, probe_obj):
+        try:
+            if stale.is_file():
+                stale.unlink()
+        except Exception as e:
+            log("  toolchain probe: stale %s not "
+                "removable: %r (continuing; the exe "
+                "existence check below uses a fresh "
+                "link)" % (stale, e))
+    log("  toolchain probe: %s /nologo %s "
+        "/Fe:%s (cwd=%s)"
+        % (cl_path, probe_src.name, probe_exe.name,
+           BUILD_DIR))
+    rc, out = run_capture(
+        cl_path, ["/nologo", probe_src.name,
+                  "/Fe:" + probe_exe.name],
+        TOOL_TIMEOUT_S, cwd=BUILD_DIR, env=dev_env)
+    info["rc"] = rc
+    info["output_tail"] = tail_text(out)
+    log("  toolchain probe rc=%s" % rc)
+    log_tail(out, 20)
+    exe_ok = probe_exe.is_file()
+    log("  toolchain probe exe produced: %s (%s)"
+        % (exe_ok, probe_exe))
+    if rc != 0 or not exe_ok:
+        return False, info
+    return True, info
+
+
+# ---------------- HIP CMake package config ----------------
+# Attempt 3 (job 20261209-133142): the dev-env fix
+# worked (all 11 components present, toolchain
+# probe compile+LINK PASS) but cmake configure
+# failed rc=1 at ggml/src/ggml-hip/CMakeLists.txt:46
+# find_package(hip): no hipConfig.cmake /
+# hip-config.cmake / hip.cps found -- CMake was
+# never told where the HIP package config lives.
+# The hipcc on this PC is a TheRock pip-SDK wrapper
+# at <Python312>\Scripts\hipcc.EXE whose --version
+# output reports an InstalledDir under
+# <Python312>\Lib\site-packages\_rocm_sdk_core\
+# lib\llvm\bin. Attempt 4 (job 20261209-133700)
+# searched all of those roots' fixed relative
+# dirs and found NO config anywhere, so the
+# locator below is widened -- still bounded,
+# read-only, and fail-closed: HIP_PATH / ROCM_PATH
+# environment roots, the system HIP SDK under
+# C:\Program Files\AMD\ROCm (single-level listing,
+# each version dir a root), system-SDK roots
+# implied by a hipcc found on PATH, the hip.cps
+# filename form CMake also sought in attempt 3,
+# and one capped recursive sweep per root (max
+# depth 5 below the root, max 20,000 entries
+# visited per root). Every searched location and
+# every root's sweep outcome is recorded.
+
+HIP_CMAKE_REL_DIRS = [Path("lib") / "cmake" / "hip",
+                      Path("lib") / "cmake",
+                      Path("share") / "hip" / "cmake",
+                      Path("cmake")]
+HIP_CMAKE_FILENAMES = ["hipConfig.cmake",
+                       "hip-config.cmake"]
+HIP_CPS_FILENAME = "hip.cps"
+HIP_ALL_FILENAMES = HIP_CMAKE_FILENAMES + [
+    HIP_CPS_FILENAME]
+# Bounded recursive sweep caps (per candidate
+# root): never descend deeper than this many
+# levels below the root, and never visit more
+# than this many entries (files + directories).
+HIP_SWEEP_MAX_DEPTH = 5
+HIP_SWEEP_MAX_ENTRIES = 20000
+ROCM_SDK_PACKAGES = ["_rocm_sdk_core",
+                     "_rocm_sdk_devel",
+                     "_rocm_sdk_libraries"]
+# System HIP SDK install root (bounded
+# single-level listing only; see
+# system_rocm_roots()).
+SYSTEM_ROCM_ROOT = Path(r"C:\Program Files\AMD\ROCm")
+
+
+def parse_installed_dir(version_text):
+    """Extract the InstalledDir reported by
+    hipcc --version, if any. Accepts
+    'InstalledDir: <path>' / 'InstalledDir=<path>';
+    returns the path string trimmed of surrounding
+    quotes/whitespace, or None."""
+    for ln in (version_text or "").splitlines():
+        if "InstalledDir" not in ln:
+            continue
+        m = re.search(r"InstalledDir\s*[:=]\s*(.+)$",
+                      ln.strip())
+        if m:
+            val = m.group(1).strip().strip('"').strip()
+            if val:
+                return val
+    return None
+
+
+def _add_hip_candidate(candidates, seen, root,
+                       origin):
+    """Append one (root, origin) candidate,
+    de-duplicated case-insensitively (Windows
+    paths), preserving first-seen order."""
+    if root is None:
+        return
+    text = str(root).strip()
+    if not text:
+        return
+    key = text.lower()
+    if key in seen:
+        return
+    seen.add(key)
+    candidates.append({"root": text, "origin": origin})
+
+
+def _truncate_at_part(root, part_name):
+    """If `part_name` is a component of `root`,
+    return the path truncated to include that
+    component (e.g. the _rocm_sdk_core root inside
+    an InstalledDir); else None. Parsed as a
+    PureWindowsPath: the evidence paths are
+    Windows paths, so their components must split
+    on backslashes regardless of parser."""
+    parts = PureWindowsPath(root).parts
+    for i, part in enumerate(parts):
+        if part.lower() == part_name.lower():
+            return PureWindowsPath(*parts[:i + 1])
+    return None
+
+
+def _truncate_after_part(root, part_name, extra=0):
+    """If `part_name` is a component of `root`,
+    return the path truncated to include that
+    component plus `extra` following components
+    (e.g. the <version> dir after a 'ROCm'
+    component in a system SDK path:
+    C:\\Program Files\\AMD\\ROCm\\<version>); else
+    None. PureWindowsPath parsing, as in
+    _truncate_at_part."""
+    parts = PureWindowsPath(root).parts
+    for i, part in enumerate(parts):
+        if part.lower() == part_name.lower():
+            end = i + 1 + extra
+            if end <= len(parts):
+                return PureWindowsPath(*parts[:end])
+            return None
+    return None
+
+
+def system_rocm_roots():
+    """Bounded single-level listing of the system
+    HIP SDK root C:\\Program Files\\AMD\\ROCm:
+    the root itself plus each immediate version
+    subdirectory as a candidate root. Returns
+    (roots, note): roots is a list of path
+    strings (possibly just the root itself, or
+    empty when the root does not exist); note
+    records what the listing found or why it
+    could not run, for res["hip_cmake"]. No
+    deeper listing happens here -- the per-root
+    capped sweep does the deeper looking."""
+    note = {"system_rocm_root": str(SYSTEM_ROCM_ROOT),
+            "exists": False, "version_dirs": [],
+            "error": None}
+    roots = []
+    try:
+        exists = SYSTEM_ROCM_ROOT.is_dir()
+    except Exception as e:
+        note["error"] = "is_dir check failed: %r" % (e,)
+        return roots, note
+    note["exists"] = bool(exists)
+    if not exists:
+        note["error"] = "system ROCm root not present"
+        return roots, note
+    roots.append(str(SYSTEM_ROCM_ROOT))
+    try:
+        entries = sorted(SYSTEM_ROCM_ROOT.iterdir(),
+                         key=lambda e: e.name)
+    except Exception as e:
+        note["error"] = ("single-level listing "
+                          "failed: %r" % (e,))
+        return roots, note
+    for entry in entries[:64]:
+        try:
+            if entry.is_dir():
+                note["version_dirs"].append(entry.name)
+                roots.append(str(entry))
+        except Exception:
+            continue
+    return roots, note
+
+
+def hip_cmake_candidates(hipcc_path,
+                         hipcc_version_text):
+    """Derive the bounded candidate SDK roots for
+    the HIP CMake package config, each labeled
+    with its origin. Sources, in order:
+      (a) the HIP_PATH and ROCM_PATH environment
+          variables, when set;
+      (b) the system HIP SDK: C:\\Program
+          Files\\AMD\\ROCm itself plus each
+          immediate version subdirectory (bounded
+          single-level listing; see
+          system_rocm_roots());
+      (c) the hipcc path and the InstalledDir
+          parsed from its --version output (the
+          InstalledDir itself, its first 4
+          ancestors, and its _rocm_sdk_core
+          truncation) -- including, for a hipcc
+          found on PATH, the system SDK root its
+          resolved path implies (its first 4
+          ancestors and the ROCm\\<version>
+          truncation of its path or of the
+          InstalledDir);
+      (d) the Python312 site-packages
+          _rocm_sdk_core / _rocm_sdk_devel /
+          _rocm_sdk_libraries trees -- the
+          Python312 root is derived from the
+          hipcc path (<Python312>/Scripts/hipcc)
+          and, as a fallback root, the default
+          per-user Python312 install under the
+          current user's home;
+      (e) the project venvs' _rocm_sdk_core
+          trees (CANDIDATE_VENVS, the same list
+          the env header probes).
+    No other roots are searched: no guessing and
+    no invented paths. Returns (candidates,
+    installed_dir, notes): notes records the
+    env-var values seen and the system ROCm
+    listing outcome for res["hip_cmake"]."""
+    candidates = []
+    seen = set()
+    notes = {"hip_path_env": os.environ.get("HIP_PATH"),
+             "rocm_path_env": os.environ.get("ROCM_PATH"),
+             "hipcc_on_path": None,
+             "system_rocm": None}
+    installed_dir = parse_installed_dir(
+        hipcc_version_text)
+    # (a) HIP_PATH / ROCM_PATH environment roots.
+    for var in ("HIP_PATH", "ROCM_PATH"):
+        val = os.environ.get(var)
+        if val and val.strip():
+            _add_hip_candidate(
+                candidates, seen, val.strip(),
+                "env:" + var)
+    # (b) System HIP SDK roots.
+    sys_roots, sys_note = system_rocm_roots()
+    notes["system_rocm"] = sys_note
+    for root in sys_roots:
+        origin = ("system-rocm-root"
+                  if root == str(SYSTEM_ROCM_ROOT)
+                  else "system-rocm-version-dir")
+        _add_hip_candidate(candidates, seen, root,
+                           origin)
+    # (c) hipcc path / InstalledDir evidence.
+    # Parsed as PureWindowsPaths (see
+    # _truncate_at_part): these are Windows paths
+    # by construction. A hipcc found on PATH whose
+    # resolved path sits inside a system SDK
+    # implies that SDK's root the same way the
+    # InstalledDir does.
+    if not hipcc_path:
+        hipcc_path = shutil.which("hipcc")
+        notes["hipcc_on_path"] = hipcc_path
+    if installed_dir:
+        inst = PureWindowsPath(installed_dir)
+        _add_hip_candidate(
+            candidates, seen, inst,
+            "hipcc-installed-dir")
+        for anc in list(inst.parents)[:4]:
+            _add_hip_candidate(
+                candidates, seen, anc,
+                "hipcc-installed-dir-ancestor")
+        core = _truncate_at_part(installed_dir,
+                                 "_rocm_sdk_core")
+        if core is not None:
+            _add_hip_candidate(
+                candidates, seen, core,
+                "hipcc-installed-dir-sdk-core-root")
+        sdk = _truncate_after_part(installed_dir,
+                                   "ROCm", extra=1)
+        if sdk is not None:
+            _add_hip_candidate(
+                candidates, seen, sdk,
+                "hipcc-installed-dir-system-sdk-root")
+    python_roots = []
+    if hipcc_path:
+        hipcc_p = PureWindowsPath(hipcc_path)
+        _add_hip_candidate(
+            candidates, seen, hipcc_p.parent,
+            "hipcc-dir")
+        for anc in list(hipcc_p.parents)[:4]:
+            _add_hip_candidate(
+                candidates, seen, anc,
+                "hipcc-path-ancestor")
+        sdk = _truncate_after_part(hipcc_path,
+                                   "ROCm", extra=1)
+        if sdk is not None:
+            _add_hip_candidate(
+                candidates, seen, sdk,
+                "hipcc-path-system-sdk-root")
+        if hipcc_p.parent.name.lower() == "scripts":
+            python_roots.append(
+                str(hipcc_p.parent.parent))
+            _add_hip_candidate(
+                candidates, seen, hipcc_p.parent.parent,
+                "hipcc-python-root")
+    # (d) Python312 site-packages SDK trees.
+    default_py = PureWindowsPath(
+        str(Path.home())) / "AppData" / "Local" \
+        / "Programs" / "Python" / "Python312"
+    if all(str(r).lower() != str(default_py).lower()
+           for r in python_roots):
+        python_roots.append(str(default_py))
+    for py_root in python_roots:
+        site = PureWindowsPath(py_root) / "Lib" \
+            / "site-packages"
+        for pkg in ROCM_SDK_PACKAGES:
+            _add_hip_candidate(
+                candidates, seen, site / pkg,
+                "python312-site-packages:" + pkg)
+    # (e) Project venvs' _rocm_sdk_core trees.
+    for venv in CANDIDATE_VENVS:
+        _add_hip_candidate(
+            candidates, seen,
+            venv / "Lib" / "site-packages"
+            / "_rocm_sdk_core",
+            "project-venv:" + str(venv))
+    return candidates, installed_dir, notes
+
+
+def _record_hip_hit(info, cand, fpath, form):
+    """Record a verified locator hit in info.
+    form is 'cmake' (hipConfig.cmake /
+    hip-config.cmake: hip_dir is the directory
+    containing it) or 'cps' (hip.cps only: NO
+    hip_dir is recorded -- a .cps file is not a
+    .cmake config dir, and none is invented; the
+    caller passes CMAKE_PREFIX_PATH=<sdk root>
+    alone). Returns (hip_dir, sdk_root): hip_dir
+    is None for a CPS hit."""
+    info["found"] = True
+    info["found_form"] = form
+    info["found_file"] = str(fpath)
+    info["sdk_root"] = cand["root"]
+    info["cmake_prefix_path"] = cand["root"]
+    if form == "cmake":
+        info["hip_dir"] = str(Path(fpath).parent)
+        log("  HIP CMake config FOUND: %s "
+            "(origin: %s)" % (fpath, cand["origin"]))
+        log("  hip_DIR=%s" % info["hip_dir"])
+        log("  CMAKE_PREFIX_PATH=%s" % cand["root"])
+        return info["hip_dir"], cand["root"]
+    log("  HIP CPS config FOUND: %s (origin: %s) "
+        "-- CPS form (hip.cps) only; NO hip_DIR "
+        "will be passed, CMAKE_PREFIX_PATH=%s "
+        "only" % (fpath, cand["origin"],
+                  cand["root"]))
+    return None, cand["root"]
+
+
+def _sweep_hip_root(root, cand):
+    """ONE bounded recursive sweep of one
+    candidate root looking for exactly
+    HIP_ALL_FILENAMES. Caps: max depth
+    HIP_SWEEP_MAX_DEPTH below the root, max
+    HIP_SWEEP_MAX_ENTRIES entries visited.
+    Read-only (os.walk; errors go through
+    onerror and are recorded, bounded to the
+    first 10). No other filenames are collected.
+    Returns (hit_path, hit_form, sweep_record):
+    hit_path/hit_form are None when the sweep
+    found nothing; sweep_record carries the
+    outcome ('hit' / 'none' / 'truncated'),
+    entries visited, and any walk errors."""
+    record = {"root": cand["root"],
+              "origin": cand["origin"],
+              "outcome": "none",
+              "entries_visited": 0,
+              "max_depth": HIP_SWEEP_MAX_DEPTH,
+              "max_entries": HIP_SWEEP_MAX_ENTRIES,
+              "hit_file": None, "errors": []}
+    root_str = str(root)
+    if not root.is_dir():
+        record["outcome"] = "none"
+        record["errors"].append(
+            "root not a directory (or missing): %s"
+            % root_str)
+        return None, None, record
+
+    def _onerror(err):
+        if len(record["errors"]) < 10:
+            record["errors"].append(
+                "walk error: %r" % (err,))
+
+    wanted = {name.lower(): name
+              for name in HIP_ALL_FILENAMES}
+    visited = 0
+    truncated = False
+    for dirpath, dirnames, filenames in os.walk(
+            root_str, onerror=_onerror):
+        rel = os.path.relpath(dirpath, root_str)
+        depth = 0 if rel == "." else len(
+            PureWindowsPath(rel).parts) \
+            if os.sep == "\\" else rel.count(os.sep) + 1
+        # Prune descent past the depth cap.
+        if depth >= HIP_SWEEP_MAX_DEPTH:
+            dirnames[:] = []
+        # Scan this directory's own files BEFORE
+        # the entry cap is applied, so a hit in a
+        # directory already reached is never
+        # skipped by the cap.
+        for fname in filenames:
+            if fname.lower() in wanted:
+                hit = Path(dirpath) / fname
+                try:
+                    verified = hit.is_file()
+                except Exception:
+                    verified = False
+                if verified:
+                    form = ("cps" if fname.lower()
+                            == HIP_CPS_FILENAME
+                            else "cmake")
+                    record["outcome"] = "hit"
+                    record["entries_visited"] = \
+                        visited + len(dirnames) \
+                        + len(filenames)
+                    record["hit_file"] = str(hit)
+                    return hit, form, record
+        visited += len(dirnames) + len(filenames)
+        if visited > HIP_SWEEP_MAX_ENTRIES:
+            truncated = True
+            break
+    record["entries_visited"] = visited
+    if truncated:
+        record["outcome"] = "truncated"
+    return None, None, record
+
+
+def locate_hip_cmake(hipcc_path,
+                     hipcc_version_text):
+    """Bounded search for hipConfig.cmake /
+    hip-config.cmake / hip.cps. Per candidate
+    root, in order: the fixed relative dirs
+    HIP_CMAKE_REL_DIRS first, then ONE capped
+    recursive sweep of that root (max depth
+    HIP_SWEEP_MAX_DEPTH, max
+    HIP_SWEEP_MAX_ENTRIES entries; see
+    _sweep_hip_root). Returns (info, hip_dir,
+    sdk_root): info records EVERY location
+    searched, every root's sweep outcome, and
+    what was found (it lands in RESULT_JSON as
+    res["hip_cmake"]); hip_dir is the directory
+    containing a found .cmake config (the
+    -Dhip_DIR value) and sdk_root is the
+    candidate root it was found under (the
+    CMAKE_PREFIX_PATH prefix). For a CPS-only
+    find hip_dir is None while sdk_root is set
+    and info["found_form"] == 'cps'. Both are
+    None when nothing is found. The search
+    stops at the first verified find; locations
+    after it are not searched and so are not
+    recorded as searched."""
+    candidates, installed_dir, notes = \
+        hip_cmake_candidates(hipcc_path,
+                             hipcc_version_text)
+    info = {"hipcc_path": hipcc_path,
+            "installed_dir": installed_dir,
+            "candidate_notes": notes,
+            "candidate_roots": candidates,
+            "rel_dirs_checked": [str(d)
+                                 for d in
+                                 HIP_CMAKE_REL_DIRS],
+            "filenames_checked": list(
+                HIP_ALL_FILENAMES),
+            "sweep": {"max_depth":
+                      HIP_SWEEP_MAX_DEPTH,
+                      "max_entries_per_root":
+                      HIP_SWEEP_MAX_ENTRIES},
+            "searched": [], "sweeps": [],
+            "found": False, "found_form": None,
+            "found_file": None,
+            "hip_dir": None, "sdk_root": None,
+            "cmake_prefix_path": None}
+    log("  HIP CMake config locator: %d candidate "
+        "root(s)" % len(candidates))
+    for cand in candidates:
+        log("    candidate root [%s]: %s"
+            % (cand["origin"], cand["root"]))
+    for cand in candidates:
+        root = Path(cand["root"])
+        for rel in HIP_CMAKE_REL_DIRS:
+            check_dir = root / rel
+            for fname in HIP_ALL_FILENAMES:
+                fpath = check_dir / fname
+                present = fpath.is_file()
+                info["searched"].append(
+                    {"root": cand["root"],
+                     "origin": cand["origin"],
+                     "dir": str(check_dir),
+                     "file": str(fpath),
+                     "present": bool(present)})
+                if present:
+                    form = ("cps" if fname
+                            == HIP_CPS_FILENAME
+                            else "cmake")
+                    return (info,) + _record_hip_hit(
+                        info, cand, fpath, form)
+        hit, form, record = _sweep_hip_root(root,
+                                            cand)
+        info["sweeps"].append(record)
+        log("    sweep [%s] %s: outcome=%s "
+            "entries=%d"
+            % (cand["origin"], cand["root"],
+               record["outcome"],
+               record["entries_visited"]))
+        if hit is not None:
+            return (info,) + _record_hip_hit(
+                info, cand, hit, form)
+    log("  HIP CMake config: NOT FOUND in any of "
+        "%d fixed location(s) or %d root sweep(s)"
+        % (len(info["searched"]), len(info["sweeps"])))
+    return info, None, None
+
+
+def stage_build(adapters, hipcc_path, hipcc_info=None):
+    """Configure + build. Returns a result dict;
+    'ok' is True only when cmake configure AND the
+    build both ran rc=0. Partial target existence is
+    always recorded, including on timeout."""
+    log("=== STAGE 2: cmake configure + build "
+        "(HIP/ROCm, Ninja) ===")
+    res = {"ok": False, "stage_reached": "preflight",
+           "detail": None, "generator": None,
+           "msvc_cl": None, "dev_env": None,
+           "toolchain_probe": None,
+           "hip_cmake": None,
+           "hip_archs_passed": None,
+           "hip_archs_derivation": [],
+           "arch_evidence": [],
+           "configure_rc": None, "build_rc": None,
+           "build_timeout_s": None,
+           "binaries": existing_targets()}
+
+    # Runtime generator verification: Ninja must be
+    # on PATH and answer --version rc=0, else fail
+    # closed with the reason (spec: no silent
+    # fallback to another generator).
+    ninja_path = shutil.which("ninja")
+    if not ninja_path:
+        res["detail"] = ("Ninja NOT FOUND on PATH at "
+                         "runtime; failing closed "
+                         "(no generator fallback)")
+        log("  %s" % res["detail"])
+        return res
+    rc, out = run_capture(ninja_path, ["--version"],
+                          TOOL_TIMEOUT_S)
+    log("  ninja: %s (--version rc=%s: %s)"
+        % (ninja_path, rc, first_line(out)))
+    if rc != 0:
+        res["detail"] = ("ninja --version failed "
+                         "(rc=%s); failing closed" % rc)
+        log("  %s" % res["detail"])
+        return res
+    res["generator"] = "Ninja"
+    cmake_path = shutil.which("cmake")
+    if not cmake_path:
+        res["detail"] = ("cmake NOT FOUND on PATH at "
+                         "runtime; failing closed")
+        log("  %s" % res["detail"])
+        return res
+    rc, out = run_capture(cmake_path, ["--version"],
+                          TOOL_TIMEOUT_S)
+    log("  cmake: %s (--version rc=%s: %s)"
+        % (cmake_path, rc, first_line(out)))
+    if rc != 0:
+        res["detail"] = ("cmake --version failed "
+                         "(rc=%s); failing closed" % rc)
+        log("  %s" % res["detail"])
+        return res
+
+    archs, derivation = derive_hip_archs(adapters)
+    res["hip_archs_derivation"] = derivation
+    log("  HIP arch derivation from adapters present: "
+        "%s" % (derivation or "no known card named"))
+    if not archs:
+        res["detail"] = (
+            "no known GPU adapter name (9070 / 5700) "
+            "in the registry adapter list %s; cannot "
+            "derive HIP targets by name, failing "
+            "closed rather than guessing an arch list"
+            % [a.get("name") for a in adapters])
+        log("  %s" % res["detail"])
+        return res
+    res["hip_archs_passed"] = archs
+
+    try:
+        BUILD_DIR.mkdir(parents=True, exist_ok=True)
+    except Exception as e:
+        res["detail"] = ("cannot create build dir "
+                         "%s: %r" % (BUILD_DIR, e))
+        log("  %s" % res["detail"])
+        return res
+    if (BUILD_DIR / "CMakeCache.txt").is_file():
+        log("  build tree already configured once; "
+            "cmake will reconfigure in place and the "
+            "build resumes incrementally (nothing is "
+            "wiped)")
+
+    # Locate + probe MSVC cl.exe BEFORE configure.
+    # Why the explicit compiler flags below are
+    # needed: with the Ninja generator CMake does
+    # NOT auto-discover MSVC -- cl.exe is not on
+    # PATH because this job runs outside a vcvars
+    # environment, so configure failed with "The C
+    # compiler identification is unknown / No
+    # CMAKE_C_COMPILER could be found" (job
+    # 20261209-130807). The toolchain check (job
+    # 20261209-125346) proved cl.exe exists under
+    # the VS installs; locate it that same way and
+    # hand it to CMake explicitly. No probed cl.exe
+    # = fail stage 2 closed; there is NO fallback
+    # to hoping CMake finds a compiler on its own.
+    cl_path, cl_probe = locate_probed_cl()
+    res["msvc_cl"] = {"path": cl_path,
+                      "probe": cl_probe}
+    if not cl_path:
+        res["detail"] = (
+            "no probed MSVC cl.exe found (vswhere + "
+            "VC Tools MSVC tree search; candidates "
+            "probed: %s); failing stage 2 closed -- "
+            "with the Ninja generator CMake cannot "
+            "auto-discover MSVC outside a vcvars "
+            "environment"
+            % (cl_probe["candidates"] or "none"))
+        log("  %s" % res["detail"])
+        return res
+    log("  MSVC cl.exe (probed, rc=%s): %s"
+        % (cl_probe["rc"], cl_path))
+    log("  cl banner: %s" % cl_probe["banner"])
+
+    # Construct the vcvars-equivalent developer
+    # environment deterministically (see
+    # build_dev_env: attempt 2's test LINK failed on
+    # the missing SDK `rc`; CMAKE_MT was NOTFOUND).
+    # Fail stage 2 closed on ANY missing component --
+    # no partial env, no vcvars/cmd invocation, and
+    # the generator stays Ninja.
+    dev_env, dev_env_info, dev_env_err = \
+        build_dev_env(cl_path)
+    res["dev_env"] = dev_env_info
+    if dev_env_err:
+        res["detail"] = (
+            "developer environment construction "
+            "failed: %s" % dev_env_err)
+        log("  %s" % res["detail"])
+        return res
+    sdk_info = dev_env_info["sdk"]
+    rc_exe = sdk_info["rc_exe"]
+    mt_exe = sdk_info["mt_exe"]
+
+    # Pre-configure toolchain probe: compile+link a
+    # trivial C file with cl + the constructed env
+    # BEFORE cmake runs; failure fails stage 2
+    # closed with the probe output.
+    probe_ok, probe_info = probe_toolchain(cl_path,
+                                           dev_env)
+    res["toolchain_probe"] = probe_info
+    if not probe_ok:
+        res["detail"] = (
+            "toolchain probe FAILED (rc=%s, exe "
+            "produced=%s); failing stage 2 closed "
+            "before configure. Probe output tail: %s"
+            % (probe_info["rc"],
+               Path(probe_info["exe"]).is_file()
+               if probe_info.get("exe") else False,
+               probe_info.get("output_tail")))
+        log("  %s" % res["detail"])
+        return res
+    log("  toolchain probe: PASS (rc=0, exe produced)")
+
+    # Locate the HIP CMake package config BEFORE
+    # configure (attempt 3: find_package(hip)
+    # failed because CMake was never told where
+    # hipConfig.cmake lives). The hipcc --version
+    # text collected in the env header carries the
+    # InstalledDir evidence; when stage_build is
+    # called without it, re-collect it here with
+    # the same bounded --version run. NO config
+    # found in any searched location = fail stage
+    # 2 closed BEFORE configure, with every
+    # searched location recorded in
+    # res["hip_cmake"] -- no guessing.
+    hip_version_text = None
+    if hipcc_info:
+        hip_version_text = hipcc_info.get(
+            "version_head")
+    if hip_version_text is None and hipcc_path:
+        _hrc, _hout = run_capture(
+            hipcc_path, ["--version"], TOOL_TIMEOUT_S)
+        hip_version_text = (_hout or "")[:500]
+        log("  hipcc --version re-collected for the "
+            "HIP config locator (rc=%s)" % _hrc)
+    hip_cmake_info, hip_dir, hip_sdk_root = \
+        locate_hip_cmake(hipcc_path, hip_version_text)
+    res["hip_cmake"] = hip_cmake_info
+    hip_found_form = hip_cmake_info.get("found_form")
+    progress("hip-config",
+             1 if hip_cmake_info["found"] else 0, 1,
+             "found_form=%s hip_dir=%s prefix=%s"
+             % (hip_found_form, hip_dir, hip_sdk_root))
+    if not hip_cmake_info["found"]:
+        res["detail"] = (
+            "HIP CMake package config NOT FOUND: "
+            "no hipConfig.cmake / hip-config.cmake "
+            "/ hip.cps in any searched location "
+            "(candidate roots: %s; relative dirs "
+            "per root: %s; per-root capped sweeps "
+            "recorded in hip_cmake.sweeps; full "
+            "searched list recorded in "
+            "hip_cmake.searched); failing stage 2 "
+            "closed BEFORE configure -- no guessed "
+            "hip_DIR is passed"
+            % ([c["root"] for c in
+                hip_cmake_info["candidate_roots"]],
+               hip_cmake_info["rel_dirs_checked"]))
+        log("  %s" % res["detail"])
+        return res
+
+    cfg_args = ["-S", str(SRC_DIR), "-B", str(BUILD_DIR),
+                "-G", "Ninja",
+                "-DGGML_HIP=ON",
+                "-DCMAKE_BUILD_TYPE=Release",
+                "-DCMAKE_HIP_ARCHITECTURES="
+                + ";".join(archs),
+                # llama-cli/server do not need libcurl
+                # for anything this queue runs; OFF
+                # removes an unneeded Windows build
+                # dependency. Recorded here so the
+                # choice is visible, not silent.
+                "-DLLAMA_CURL=OFF"]
+    # The probed cl.exe located above, passed
+    # explicitly for BOTH languages (see the
+    # locate comment: Ninja does not auto-discover
+    # MSVC outside vcvars).
+    cfg_args.append("-DCMAKE_C_COMPILER=" + cl_path)
+    cfg_args.append("-DCMAKE_CXX_COMPILER=" + cl_path)
+    log("  CMAKE_C_COMPILER=%s" % cl_path)
+    log("  CMAKE_CXX_COMPILER=%s" % cl_path)
+    # Belt and suspenders alongside the env PATH:
+    # name the SDK resource compiler and manifest
+    # tool explicitly so CMake never records them
+    # NOTFOUND (attempt 2's exact failure).
+    cfg_args.append("-DCMAKE_RC_COMPILER=" + rc_exe)
+    cfg_args.append("-DCMAKE_MT=" + mt_exe)
+    log("  CMAKE_RC_COMPILER=%s" % rc_exe)
+    log("  CMAKE_MT=%s" % mt_exe)
+    if hipcc_path:
+        # Point CMake's HIP language at the system
+        # hipcc verified in the env header instead
+        # of leaving the search to chance.
+        cfg_args.append("-DCMAKE_HIP_COMPILER="
+                        + hipcc_path)
+    # Tell find_package(hip) where the HIP package
+    # config lives (attempt 3's failure). A .cmake
+    # find passes hip_DIR (the directory containing
+    # the found hipConfig.cmake / hip-config.cmake)
+    # plus the candidate SDK root it was found
+    # under as CMAKE_PREFIX_PATH. A CPS-only find
+    # (hip.cps, found_form == 'cps') passes
+    # CMAKE_PREFIX_PATH=<sdk root> ALONE: hip_DIR
+    # names a directory of .cmake config files, so
+    # pointing it at a .cps file's directory would
+    # be inventing a config that does not exist in
+    # that form -- CMake's CPS search works off
+    # the prefix path.
+    if hip_found_form == "cps":
+        log("  HIP config form is CPS (hip.cps at "
+            "%s): passing CMAKE_PREFIX_PATH only, "
+            "NO hip_DIR"
+            % hip_cmake_info.get("found_file"))
+    else:
+        cfg_args.append("-Dhip_DIR=" + hip_dir)
+        log("  hip_DIR=%s" % hip_dir)
+    cfg_args.append("-DCMAKE_PREFIX_PATH="
+                    + hip_sdk_root)
+    log("  CMAKE_PREFIX_PATH=%s" % hip_sdk_root)
+    log("  configure: cmake %s" % " ".join(cfg_args))
+    progress("configure", 0, 1, "cmake-configure")
+    res["stage_reached"] = "configure"
+    rc, out = run_capture(cmake_path, cfg_args,
+                          CONFIGURE_TIMEOUT_S,
+                          env=dev_env)
+    res["configure_rc"] = rc
+    log("  configure rc=%s" % rc)
+    log_tail(out, 40)
+    res["arch_evidence"] += arch_evidence_from(
+        out, "configure output")
+    res["arch_evidence"] += read_cmake_cache_archs()
+    res["configure_output_tail"] = tail_text(out)
+    if rc != 0:
+        res["detail"] = ("cmake configure failed "
+                         "(rc=%s); build not attempted"
+                         % rc)
+        log("  %s" % res["detail"])
+        return res
+    progress("configure", 1, 1, "ok")
+    if deadline_hit():
+        res["detail"] = ("soft deadline %ds reached "
+                         "after configure; build not "
+                         "attempted" % SOFT_DEADLINE_S)
+        log("  %s" % res["detail"])
+        return res
+
+    cores = os.cpu_count() or 1
+    build_args = ["--build", str(BUILD_DIR),
+                  "--target"] + TARGETS + ["-j", str(cores)]
+    # Cap the build timeout so the build ends no
+    # later than the soft overall deadline: what
+    # remains until SOFT_DEADLINE_S already
+    # reserves VERIFY_RESERVE_S for stage 3 and
+    # GPU_STATE_BUDGET_S for the end sample in
+    # finish(), keeping RESULT_JSON emission
+    # safely under the agent hard cap.
+    remaining = SOFT_DEADLINE_S - elapsed()
+    build_timeout = int(max(60, min(BUILD_TIMEOUT_S,
+                                    remaining)))
+    res["build_timeout_s"] = build_timeout
+    if build_timeout < 300:
+        res["detail"] = (
+            "only %ds of build budget remains under "
+            "the soft deadline bound; build not "
+            "attempted rather than starting a build "
+            "that cannot finish" % build_timeout)
+        log("  %s" % res["detail"])
+        return res
+    log("  build: cmake %s (timeout %ds, -j %d)"
+        % (" ".join(build_args), build_timeout, cores))
+    progress("build", 0, len(TARGETS), "cmake-build")
+    res["stage_reached"] = "build"
+    rc, out = run_capture(cmake_path, build_args,
+                          build_timeout, env=dev_env)
+    res["build_rc"] = rc
+    log("  build rc=%s" % rc)
+    log_tail(out, 40)
+    res["arch_evidence"] += arch_evidence_from(
+        out, "build output")
+    res["build_output_tail"] = tail_text(out)
+    res["binaries"] = existing_targets()
+    built = [t for t, p in res["binaries"].items() if p]
+    log("  binaries present after build: %s"
+        % (built or "none"))
+    progress("build", len(built), len(TARGETS),
+             "built=%d" % len(built))
+    if rc is None:
+        res["detail"] = (
+            "build TIMED OUT after %ds; partial "
+            "progress: binaries present = %s; NOT a "
+            "success" % (build_timeout, built or "none"))
+        log("  %s" % res["detail"])
+        return res
+    if rc != 0:
+        res["detail"] = (
+            "cmake --build failed (rc=%s); binaries "
+            "present = %s" % (rc, built or "none"))
+        log("  %s" % res["detail"])
+        return res
+    res["ok"] = True
+    res["detail"] = ("configure + build rc=0; "
+                      "binaries present = %s" % built)
+    return res
+
+
+# ---------------- stage 3: verify ----------------
+
+def flag_in_help(help_text, spelling):
+    """True if `spelling` appears in the help text as
+    a standalone token (start-of-token boundary on
+    the left, non-word char or end on the right), so
+    e.g. '-m' does not match inside '--model'."""
+    pat = r"(?<![\w-])" + re.escape(spelling) + r"(?![\w-])"
+    return re.search(pat, help_text) is not None
+
+
+def pick_flag(help_text, candidates):
+    """First candidate spelling verified in the help
+    text (token-boundary), or None."""
+    for cand in candidates:
+        if flag_in_help(help_text, cand):
+            return cand
+    return None
+
+
+def list_devices(exe):
+    """Parse llama-cli --list-devices into
+    {device_id_token: name}. Lines look like
+    'ROCm0: AMD Radeon RX 9070 XT (16304 MiB)'."""
+    rc, out = run_capture(exe, ["--list-devices"],
+                          HELP_TIMEOUT_S, cwd=exe.parent)
+    log("--- %s --list-devices rc=%s" % (exe.name, rc))
+    devs = {}
+    for line in out.splitlines():
+        if line.strip():
+            log("    %s" % line.rstrip())
+        m = re.match(r"\s*([A-Za-z]+\d+):\s*(.+)", line)
+        if m and ("Radeon" in m.group(2)
+                  or "Graphics" in m.group(2)):
+            devs[m.group(1)] = m.group(2).strip()
+    return rc, devs
+
+
+def find_device(devs, needle):
+    for dev_id, name in devs.items():
+        if needle in name:
+            return dev_id, name
+    return None, None
+
+
+def stage_verify(build_res):
+    """Verify the built binaries. Returns a result
+    dict; 'ok' follows the verdict rule exactly:
+    all 4 binaries exist, every --help rc=0, and
+    --list-devices names BOTH cards."""
+    log("=== STAGE 3: verify built binaries ===")
+    res = {"ok": False, "detail": None,
+           "help_rc": {}, "devices": {},
+           "spec_flags": {}, "spec_help_lines": []}
+    binaries = {}
+    missing = []
+    for t in TARGETS:
+        p = find_binary(t)
+        if p is None:
+            missing.append(t)
+        else:
+            binaries[t] = p
+    log("  binaries: %s"
+        % {t: str(p) for t, p in binaries.items()})
+    if missing:
+        res["detail"] = ("missing binaries: %s; "
+                         "verification cannot pass"
+                         % ", ".join(missing))
+        log("  %s" % res["detail"])
+        return res
+    progress("verify", 0, len(TARGETS) + 2, "help")
+    help_texts = {}
+    for i, t in enumerate(TARGETS):
+        rc, out = run_capture(binaries[t], ["--help"],
+                              HELP_TIMEOUT_S,
+                              cwd=binaries[t].parent)
+        res["help_rc"][t] = rc
+        help_texts[t] = out or ""
+        log("  %s --help rc=%s (%d chars)"
+            % (t, rc, len(out or "")))
+        progress("verify", i + 1, len(TARGETS) + 2,
+                 "%s-help-rc=%s" % (t, rc))
+    bad_help = [t for t, rc in res["help_rc"].items()
+                if rc != 0]
+    if bad_help:
+        res["detail"] = ("--help did not run rc=0 "
+                         "for: %s" % ", ".join(bad_help))
+        log("  %s" % res["detail"])
+        return res
+
+    # Device mapping BY NAME from llama-cli's own
+    # --list-devices; indexes are never assumed.
+    rc, devs = list_devices(binaries["llama-cli"])
+    res["devices"] = devs
+    dev_9070, name_9070 = find_device(devs, "9070")
+    dev_5700, name_5700 = find_device(devs, "5700")
+    res["device_9070"] = [dev_9070, name_9070]
+    res["device_5700"] = [dev_5700, name_5700]
+    log("  9070 XT device (by name): %s (%s)"
+        % (dev_9070, name_9070))
+    log("  5700 XT device (by name): %s (%s)"
+        % (dev_5700, name_5700))
+    progress("verify", len(TARGETS) + 1,
+             len(TARGETS) + 2, "list-devices")
+
+    # llama-speculative flag spellings for the MTP
+    # retry item: token-boundary checked against the
+    # built binary's own --help, plus the raw
+    # spec/draft help lines as direct evidence.
+    spec_help = help_texts.get("llama-speculative", "")
+    for key, candidates in SPEC_FLAG_CANDIDATES.items():
+        found = pick_flag(spec_help, candidates)
+        res["spec_flags"][key] = found
+        log("  spec flag %-26s -> %s (candidates: %s)"
+            % (key, found, ", ".join(candidates)))
+    spec_lines = []
+    for ln in spec_help.splitlines():
+        low = ln.lower()
+        if "spec" in low or "draft" in low:
+            spec_lines.append(ln.rstrip()[:300])
+        if len(spec_lines) >= 60:
+            break
+    res["spec_help_lines"] = spec_lines
+    if spec_lines:
+        log("  llama-speculative --help lines "
+            "mentioning spec/draft:")
+        for ln in spec_lines:
+            log("    %s" % ln)
+    progress("verify", len(TARGETS) + 2,
+             len(TARGETS) + 2, "spec-flags")
+
+    if dev_9070 is None or dev_5700 is None:
+        missing_cards = []
+        if dev_9070 is None:
+            missing_cards.append("9070 XT")
+        if dev_5700 is None:
+            missing_cards.append("5700 XT")
+        res["detail"] = (
+            "--list-devices does not name: %s "
+            "(devices seen: %s); both cards must be "
+            "named for a pass"
+            % (", ".join(missing_cards), devs))
+        log("  %s" % res["detail"])
+        return res
+    res["ok"] = True
+    res["detail"] = (
+        "all 4 binaries exist, every --help rc=0, "
+        "--list-devices names both cards: 9070 XT=%s "
+        "(%s), 5700 XT=%s (%s)"
+        % (dev_9070, name_9070, dev_5700, name_5700))
+    log("  %s" % res["detail"])
+    return res
+
+
+# ---------------- main ----------------
+
+def main():
+    log("=== LLAMA.CPP FROM-SOURCE BUILD: item 10, "
+        "ROCm/HIP backend (build + verify only; no "
+        "bench, no MTP run) ===")
+    summary = {"item": "10-llama-cpp-build-rocm",
+               "status": "not-run", "verdict": None,
+               "repo": REPO_URL,
+               "src_dir": str(SRC_DIR),
+               "build_dir": str(BUILD_DIR),
+               "targets": TARGETS,
+               "date": time.strftime("%Y-%m-%d")}
+
+    # ---- stage 0a: LM Studio gate (fail-closed) ----
+    progress("gate", 0, TOTAL_STEPS, "lm-studio-gate")
+    lm_status, lm_detail = lm_loaded_models()
+    if lm_status != "clear":
+        summary["status"] = ("aborted"
+                             if lm_status == "loaded"
+                             else "blocked")
+        summary["verdict"] = (
+            "not-built: LM Studio gate: %s: %s"
+            % (lm_status, lm_detail))
+        log("ABORT: %s" % summary["verdict"])
+        summary["gpu_state_start"] = None
+        summary["gpu_state_end"] = None
+        summary["elapsed_s"] = round(elapsed(), 1)
+        emit_result(summary)
+        return 0
+    log("  LM Studio gate: clear (no model loaded)")
+    progress("gate", 1, TOTAL_STEPS, "lm-gate-clear")
+
+    # ---- stage 0b: env header + GPU state start ----
+    adapters = registry_display_adapters()
+    env = print_env_header(adapters)
+    summary["env_adapters"] = adapters
+    summary["hipcc"] = env["hipcc"]
+    summary["torch_probes"] = env["torch_probes"]
+    summary["disk_free_gb"] = env["disk_free_gb"]
+    summary["cpu_cores"] = env["cpu_cores"]
+    gpu_start = log_gpu_state("start")
+    progress("env", 2, TOTAL_STEPS, "env-header-done")
+
+    git_exe = shutil.which("git")
+    if not git_exe:
+        summary["status"] = "blocked"
+        summary["verdict"] = ("not-built: git NOT "
+                              "FOUND on PATH at runtime")
+        log("ABORT: %s" % summary["verdict"])
+        return finish(summary, gpu_start)
+    rc, out = run_capture(git_exe, ["--version"],
+                          TOOL_TIMEOUT_S)
+    summary["git"] = {"path": git_exe, "rc": rc,
+                      "version_line": first_line(out)}
+    log("  git: %s (--version rc=%s: %s)"
+        % (git_exe, rc, first_line(out)))
+    if rc != 0:
+        summary["status"] = "blocked"
+        summary["verdict"] = ("not-built: git "
+                              "--version failed (rc=%s)"
+                              % rc)
+        log("ABORT: %s" % summary["verdict"])
+        return finish(summary, gpu_start)
+
+    # ---- stage 1: clone / reuse ----
+    ok, clone_info = stage_clone(git_exe)
+    summary["clone"] = clone_info
+    progress("clone", 3, TOTAL_STEPS,
+             "commit=%s" % clone_info.get("commit"))
+    if not ok:
+        summary["status"] = "blocked"
+        summary["verdict"] = ("not-built: stage 1 "
+                              "failed closed: %s"
+                              % clone_info.get("detail"))
+        log("ABORT: %s" % summary["verdict"])
+        return finish(summary, gpu_start)
+    if deadline_hit():
+        summary["status"] = "blocked"
+        summary["verdict"] = (
+            "not-built: soft deadline %ds reached "
+            "after clone (commit %s); configure/build "
+            "not attempted"
+            % (SOFT_DEADLINE_S, clone_info.get("commit")))
+        log("ABORT: %s" % summary["verdict"])
+        return finish(summary, gpu_start)
+
+    # ---- stage 2: configure + build ----
+    build_res = stage_build(adapters,
+                            env["hipcc"].get("path"),
+                            env["hipcc"])
+    summary["build"] = build_res
+    progress("build", 4, TOTAL_STEPS,
+             "build-ok=%s" % build_res["ok"])
+    if not build_res["ok"]:
+        summary["status"] = "partial"
+        summary["verdict"] = ("not-built: stage 2: %s"
+                              % build_res.get("detail"))
+        log("ABORT: %s" % summary["verdict"])
+        return finish(summary, gpu_start)
+    if deadline_hit():
+        present = [t for t, p in
+                   build_res.get("binaries", {}).items()
+                   if p]
+        summary["status"] = "partial"
+        summary["verdict"] = (
+            "partial: built but NOT verified: soft "
+            "deadline %ds reached after build; "
+            "verification skipped; binaries present "
+            "= %s" % (SOFT_DEADLINE_S,
+                      present or "none"))
+        log("ABORT: %s" % summary["verdict"])
+        return finish(summary, gpu_start)
+
+    # ---- stage 3: verify ----
+    verify_res = stage_verify(build_res)
+    summary["verify"] = verify_res
+    progress("verify", 5, TOTAL_STEPS,
+             "verify-ok=%s" % verify_res["ok"])
+    if verify_res["ok"]:
+        summary["status"] = "done"
+        summary["verdict"] = (
+            "built + verified: llama.cpp %s built "
+            "from source (HIP/ROCm, Ninja, archs %s) "
+            "at commit %s; %s. Speculative flag "
+            "spellings recorded for the MTP retry: "
+            "--spec-type=%s, draft-mtp value=%s, "
+            "--model-draft=%s / -md=%s"
+            % (", ".join(TARGETS),
+               build_res.get("hip_archs_passed"),
+               clone_info.get("commit"),
+               verify_res["detail"],
+               verify_res["spec_flags"].get("spec_type"),
+               verify_res["spec_flags"].get(
+                   "spec_type_value_draft_mtp"),
+               verify_res["spec_flags"].get(
+                   "model_draft_long"),
+               verify_res["spec_flags"].get(
+                   "model_draft_short")))
+    else:
+        summary["status"] = "partial"
+        summary["verdict"] = ("partial: built but "
+                              "NOT verified: %s"
+                              % verify_res.get("detail"))
+    progress("done", 6, TOTAL_STEPS, summary["status"])
+    return finish(summary, gpu_start)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        try:
+            emit_result({
+                "item": "10-llama-cpp-build-rocm",
+                "status": "blocked",
+                "verdict": ("not-built: unhandled "
+                            "exception in main; see "
+                            "traceback in the log")})
+        except Exception:
+            print("RESULT_JSON status=blocked "
+                  "verdict=not-built: unhandled "
+                  "exception and emit failed",
+                  flush=True)
+        sys.exit(0)
