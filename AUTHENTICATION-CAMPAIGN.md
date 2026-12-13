@@ -1,6 +1,7 @@
 # The Authentication Campaign — invented data formats, graded end-to-end in real models
 
 **Ran December 12–13, 2026.** Full record: campaign Drops 0–20 (coordinator's stage file).
+Headline-results version (gist): https://gist.github.com/coryord15-ship-it/9aa9ef0b2e5a928386d7c6ea6156c31c
 Hardware: RX 9070 XT (gfx1201, 16 GB), RX 5700 XT (gfx1010, 8 GB), Ryzen 9 9900X3D CPU, Radeon iGPU (gfx1036, spill partner only). ROCm 7.2.4, Ubuntu 24.04.5.
 
 ## What this was
