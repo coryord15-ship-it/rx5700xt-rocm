@@ -1,0 +1,2 @@
+clang++: error: no such file or directory: '/home/user/hip-kernel/v1/dot4dev.o'
+failed to execute:/opt/rocm-7.2.4/lib/llvm/bin/clang++ --driver-mode=g++ -O3 --hip-link --offload-arch=gfx1201 --offload-arch=gfx1010 --offload-arch=gfx1036  -fgpu-rdc /home/user/hip-kernel/v1/dot4host.o /home/user/hip-kernel/v1/dot4dev.o -o "/home/user/hip-kernel/v1/dot4_tu"

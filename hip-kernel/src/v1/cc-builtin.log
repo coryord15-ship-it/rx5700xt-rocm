@@ -1,0 +1,31 @@
+/home/user/hip-kernel/v1/dot4.hip.cpp:24:15: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+   24 |   int dev=-1; hipGetDevice(&dev); hipDeviceProp_t p; hipGetDeviceProperties(&p, dev);
+      |               ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/v1/dot4.hip.cpp:24:54: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+   24 |   int dev=-1; hipGetDevice(&dev); hipDeviceProp_t p; hipGetDeviceProperties(&p, dev);
+      |                                                      ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/opt/rocm-7.2.4/lib/llvm/bin/../../../include/hip/hip_runtime_api.h:103:32: note: expanded from macro 'hipGetDeviceProperties'
+  103 | #define hipGetDeviceProperties hipGetDevicePropertiesR0600
+      |                                ^
+/home/user/hip-kernel/v1/dot4.hip.cpp:30:13: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+   30 |   int h=-1; hipMemcpy(&h, d, 4, hipMemcpyDeviceToHost);
+      |             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+3 warnings generated when compiling for gfx1010.
+/home/user/hip-kernel/v1/dot4.hip.cpp:24:15: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+   24 |   int dev=-1; hipGetDevice(&dev); hipDeviceProp_t p; hipGetDeviceProperties(&p, dev);
+      |               ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/v1/dot4.hip.cpp:24:54: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+   24 |   int dev=-1; hipGetDevice(&dev); hipDeviceProp_t p; hipGetDeviceProperties(&p, dev);
+      |                                                      ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/opt/rocm-7.2.4/lib/llvm/bin/../../../include/hip/hip_runtime_api.h:103:32: note: expanded from macro 'hipGetDeviceProperties'
+  103 | #define hipGetDeviceProperties hipGetDevicePropertiesR0600
+      |                                ^
+/home/user/hip-kernel/v1/dot4.hip.cpp:30:13: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+   30 |   int h=-1; hipMemcpy(&h, d, 4, hipMemcpyDeviceToHost);
+      |             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+'+dot1-insts' is not a recognized feature for this target (ignoring feature)
+'+dot1-insts' is not a recognized feature for this target (ignoring feature)
+'+dot1-insts' is not a recognized feature for this target (ignoring feature)
+'+dot1-insts' is not a recognized feature for this target (ignoring feature)
+'+dot1-insts' is not a recognized feature for this target (ignoring feature)
+3 warnings generated when compiling for host.

@@ -1,0 +1,50 @@
+/home/user/hip-kernel/v1/carrier.hip.cpp:9:22: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+    9 |   hipDeviceProp_t p; hipGetDeviceProperties(&p, 0);
+      |                      ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/opt/rocm-7.2.4/lib/llvm/bin/../../../include/hip/hip_runtime_api.h:103:32: note: expanded from macro 'hipGetDeviceProperties'
+  103 | #define hipGetDeviceProperties hipGetDevicePropertiesR0600
+      |                                ^
+/home/user/hip-kernel/v1/carrier.hip.cpp:16:3: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+   16 |   hipMalloc(&dA, A.size()*2); hipMalloc(&dB, B.size()*2); hipMalloc(&dC, C.size()*4);
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/v1/carrier.hip.cpp:16:31: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+   16 |   hipMalloc(&dA, A.size()*2); hipMalloc(&dB, B.size()*2); hipMalloc(&dC, C.size()*4);
+      |                               ^~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/v1/carrier.hip.cpp:16:59: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+   16 |   hipMalloc(&dA, A.size()*2); hipMalloc(&dB, B.size()*2); hipMalloc(&dC, C.size()*4);
+      |                                                           ^~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/v1/carrier.hip.cpp:17:3: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+   17 |   hipMemcpy(dA, A.data(), A.size()*2, hipMemcpyHostToDevice);
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/v1/carrier.hip.cpp:18:3: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+   18 |   hipMemcpy(dB, B.data(), B.size()*2, hipMemcpyHostToDevice);
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/v1/carrier.hip.cpp:29:3: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+   29 |   hipMemcpy(C.data(), dC, C.size()*4, hipMemcpyDeviceToHost);
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+7 warnings generated when compiling for gfx1010.
+/home/user/hip-kernel/v1/carrier.hip.cpp:9:22: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+    9 |   hipDeviceProp_t p; hipGetDeviceProperties(&p, 0);
+      |                      ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/opt/rocm-7.2.4/lib/llvm/bin/../../../include/hip/hip_runtime_api.h:103:32: note: expanded from macro 'hipGetDeviceProperties'
+  103 | #define hipGetDeviceProperties hipGetDevicePropertiesR0600
+      |                                ^
+/home/user/hip-kernel/v1/carrier.hip.cpp:16:3: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+   16 |   hipMalloc(&dA, A.size()*2); hipMalloc(&dB, B.size()*2); hipMalloc(&dC, C.size()*4);
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/v1/carrier.hip.cpp:16:31: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+   16 |   hipMalloc(&dA, A.size()*2); hipMalloc(&dB, B.size()*2); hipMalloc(&dC, C.size()*4);
+      |                               ^~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/v1/carrier.hip.cpp:16:59: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+   16 |   hipMalloc(&dA, A.size()*2); hipMalloc(&dB, B.size()*2); hipMalloc(&dC, C.size()*4);
+      |                                                           ^~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/v1/carrier.hip.cpp:17:3: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+   17 |   hipMemcpy(dA, A.data(), A.size()*2, hipMemcpyHostToDevice);
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/v1/carrier.hip.cpp:18:3: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+   18 |   hipMemcpy(dB, B.data(), B.size()*2, hipMemcpyHostToDevice);
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/v1/carrier.hip.cpp:29:3: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+   29 |   hipMemcpy(C.data(), dC, C.size()*4, hipMemcpyDeviceToHost);
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+7 warnings generated when compiling for host.

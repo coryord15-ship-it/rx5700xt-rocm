@@ -1,0 +1,20 @@
+/home/user/hip-kernel/v1/dot4.hip.cpp:24:15: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+   24 |   int dev=-1; hipGetDevice(&dev); hipDeviceProp_t p; hipGetDeviceProperties(&p, dev);
+      |               ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/v1/dot4.hip.cpp:24:54: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+   24 |   int dev=-1; hipGetDevice(&dev); hipDeviceProp_t p; hipGetDeviceProperties(&p, dev);
+      |                                                      ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/opt/rocm-7.2.4/lib/llvm/bin/../../../include/hip/hip_runtime_api.h:103:32: note: expanded from macro 'hipGetDeviceProperties'
+  103 | #define hipGetDeviceProperties hipGetDevicePropertiesR0600
+      |                                ^
+/home/user/hip-kernel/v1/dot4.hip.cpp:30:13: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+   30 |   int h=-1; hipMemcpy(&h, d, 4, hipMemcpyDeviceToHost);
+      |             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/v1/dot4.hip.cpp:13:7: error: instruction not supported on this GPU
+   13 |   asm("v_dot4_i32_i8 %0, %1, %2, %3" : "=v"(r) : "v"(a), "v"(b), "v"(c));
+      |       ^
+<inline asm>:1:2: note: instantiated into assembly here
+    1 |         v_dot4_i32_i8 v0, v0, v1, v2
+      |         ^
+3 warnings and 1 error generated when compiling for gfx1010.
+failed to execute:/opt/rocm-7.2.4/lib/llvm/bin/clang++  --offload-arch=gfx1010 --driver-mode=g++ --hip-link  -O2 -DTRY_ASM -o "/home/user/hip-kernel/v1/dot4_asm" -x hip /home/user/hip-kernel/v1/dot4.hip.cpp

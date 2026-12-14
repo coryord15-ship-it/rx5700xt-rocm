@@ -1,0 +1,54 @@
+/home/user/hip-kernel/v1/carrier.hip.cpp:8:22: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+    8 |   hipDeviceProp_t p; hipGetDeviceProperties(&p, 0);
+      |                      ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/opt/rocm-7.2.4/lib/llvm/bin/../../../include/hip/hip_runtime_api.h:103:32: note: expanded from macro 'hipGetDeviceProperties'
+  103 | #define hipGetDeviceProperties hipGetDevicePropertiesR0600
+      |                                ^
+/home/user/hip-kernel/v1/carrier.hip.cpp:11:15: error: use of undeclared identifier '__half'
+   11 |   std::vector<__half> A(M*K), B(K*N); std::vector<float> C(M*N, -1);
+      |               ^~~~~~
+/home/user/hip-kernel/v1/carrier.hip.cpp:11:33: error: expected ';' at end of declaration
+   11 |   std::vector<__half> A(M*K), B(K*N); std::vector<float> C(M*N, -1);
+      |                                 ^
+      |                                 ;
+/home/user/hip-kernel/v1/carrier.hip.cpp:12:31: error: use of undeclared identifier '__float2half'
+   12 |   for(int i=0;i<M*K;i++) A[i]=__float2half(0.01f*(i%7));
+      |                               ^~~~~~~~~~~~
+/home/user/hip-kernel/v1/carrier.hip.cpp:13:26: error: use of undeclared identifier 'B'
+   13 |   for(int i=0;i<K*N;i++) B[i]=__float2half(0.02f*(i%5));
+      |                          ^
+/home/user/hip-kernel/v1/carrier.hip.cpp:13:31: error: use of undeclared identifier '__float2half'
+   13 |   for(int i=0;i<K*N;i++) B[i]=__float2half(0.02f*(i%5));
+      |                               ^~~~~~~~~~~~
+/home/user/hip-kernel/v1/carrier.hip.cpp:14:3: error: unknown type name '__half'
+   14 |   __half *dA,*dB; float *dC;
+      |   ^
+/home/user/hip-kernel/v1/carrier.hip.cpp:15:42: error: use of undeclared identifier 'dB'
+   15 |   hipMalloc(&dA, A.size()*2); hipMalloc(&dB, B.size()*2); hipMalloc(&dC, C.size()*4);
+      |                                          ^~
+/home/user/hip-kernel/v1/carrier.hip.cpp:15:46: error: use of undeclared identifier 'B'
+   15 |   hipMalloc(&dA, A.size()*2); hipMalloc(&dB, B.size()*2); hipMalloc(&dC, C.size()*4);
+      |                                              ^
+/home/user/hip-kernel/v1/carrier.hip.cpp:15:59: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+   15 |   hipMalloc(&dA, A.size()*2); hipMalloc(&dB, B.size()*2); hipMalloc(&dC, C.size()*4);
+      |                                                           ^~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/v1/carrier.hip.cpp:17:13: error: use of undeclared identifier 'dB'
+   17 |   hipMemcpy(dB, B.data(), B.size()*2, hipMemcpyHostToDevice);
+      |             ^~
+/home/user/hip-kernel/v1/carrier.hip.cpp:17:17: error: use of undeclared identifier 'B'
+   17 |   hipMemcpy(dB, B.data(), B.size()*2, hipMemcpyHostToDevice);
+      |                 ^
+/home/user/hip-kernel/v1/carrier.hip.cpp:17:27: error: use of undeclared identifier 'B'
+   17 |   hipMemcpy(dB, B.data(), B.size()*2, hipMemcpyHostToDevice);
+      |                           ^
+/home/user/hip-kernel/v1/carrier.hip.cpp:23:21: error: use of undeclared identifier 'dB'
+   23 |                     dB, HIP_R_16F, N, dA, HIP_R_16F, K, &beta,
+      |                     ^~
+/home/user/hip-kernel/v1/carrier.hip.cpp:28:3: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+   28 |   hipMemcpy(C.data(), dC, C.size()*4, hipMemcpyDeviceToHost);
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/v1/carrier.hip.cpp:29:101: error: use of undeclared identifier 'B'
+   29 |   double ref = 0; for(int k=0;k<K;k++) ref += (double)__half2float(A[0*K+k]) * (double)__half2float(B[k*N+0]);
+      |                                                                                                     ^
+3 warnings and 13 errors generated when compiling for gfx1010.
+failed to execute:/opt/rocm-7.2.4/lib/llvm/bin/clang++  --offload-arch=gfx1010 --driver-mode=g++ --hip-link  -O2 -o "/home/user/hip-kernel/v1/carrier" -x hip /home/user/hip-kernel/v1/carrier.hip.cpp -I/opt/rocm-7.2.4/include -L/opt/rocm-7.2.4/lib -lhipblas -L/home/user/rocblas-gfx1010-install/lib -lrocblas -Wl,-rpath,/home/user/rocblas-gfx1010-install/lib -Wl,-rpath,/opt/rocm-7.2.4/lib

@@ -1,0 +1,2 @@
+clang++: error: unknown argument: '-mattr=+dot1-insts'
+clang++: error: unsupported architecture 'amdgcn' for host compilation

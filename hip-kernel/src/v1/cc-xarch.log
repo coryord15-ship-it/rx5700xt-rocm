@@ -1,0 +1,3 @@
+clang++: error: invalid Xarch argument: '-Xarch_gfx1010 -Xclang', options requiring arguments are unsupported
+clang++: error: invalid Xarch argument: '-Xarch_gfx1010 -Xclang', options requiring arguments are unsupported
+failed to execute:/opt/rocm-7.2.4/lib/llvm/bin/clang++  --offload-arch=gfx1010 --driver-mode=g++ --hip-link  -O2 -DTRY_BUILTIN_ATTR -Xarch_gfx1010 -Xclang -Xarch_gfx1010 -target-feature -Xarch_gfx1010 -Xclang -Xarch_gfx1010 +dot1-insts -o "/home/user/hip-kernel/v1/dot4_xarch" -x hip /home/user/hip-kernel/v1/dot4.hip.cpp

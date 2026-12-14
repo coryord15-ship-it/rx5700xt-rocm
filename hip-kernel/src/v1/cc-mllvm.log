@@ -1,0 +1,3 @@
+clang (LLVM option parsing): Unknown command line argument '-mattr=+dot1-insts'.  Try: 'clang (LLVM option parsing) --help'
+clang (LLVM option parsing): Did you mean '--color=+dot1-insts'?
+failed to execute:/opt/rocm-7.2.4/lib/llvm/bin/clang++  --offload-arch=gfx1010 --driver-mode=g++ --hip-link  -O2 -mllvm -mattr=+dot1-insts -o "/home/user/hip-kernel/v1/dot4_mllvm" -x hip /home/user/hip-kernel/v1/dot4b.hip.cpp

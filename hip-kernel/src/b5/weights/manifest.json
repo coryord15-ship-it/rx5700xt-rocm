@@ -1,0 +1,2538 @@
+{
+ "embed": {
+  "name": "model.embed_tokens.weight",
+  "shape": [
+   151936,
+   2048
+  ],
+  "packed_bytes": 330612736,
+  "src_sha256_16": "03bd8df1218b5bcb",
+  "encode_rel_rms": 0.005385043780007483
+ },
+ "L0_q": {
+  "name": "model.layers.0.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "1e74e3883d71871e",
+  "encode_rel_rms": 0.0056171711486769655
+ },
+ "L0_k": {
+  "name": "model.layers.0.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "622bcf2e8ec3b7e1",
+  "encode_rel_rms": 0.005420747339137945
+ },
+ "L0_v": {
+  "name": "model.layers.0.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "4597f0e68c3c3128",
+  "encode_rel_rms": 0.005623476063746671
+ },
+ "L0_o": {
+  "name": "model.layers.0.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "89678d1d02e681aa",
+  "encode_rel_rms": 0.005426832770459948
+ },
+ "L0_gate": {
+  "name": "model.layers.0.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "4d4d2069222bd9e5",
+  "encode_rel_rms": 0.005516379915351827
+ },
+ "L0_up": {
+  "name": "model.layers.0.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "6a65c2a9ea8c66d5",
+  "encode_rel_rms": 0.005510092115937975
+ },
+ "L0_down": {
+  "name": "model.layers.0.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "f14afd2d580030fb",
+  "encode_rel_rms": 0.005492235547341341
+ },
+ "L1_q": {
+  "name": "model.layers.1.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "f55cae306310f667",
+  "encode_rel_rms": 0.005510187018396812
+ },
+ "L1_k": {
+  "name": "model.layers.1.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "7cdcf1a1b10d8c2a",
+  "encode_rel_rms": 0.005575401188216634
+ },
+ "L1_v": {
+  "name": "model.layers.1.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "302430c972413f38",
+  "encode_rel_rms": 0.005611484751971151
+ },
+ "L1_o": {
+  "name": "model.layers.1.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "711df6562ca3c883",
+  "encode_rel_rms": 0.005452466108852766
+ },
+ "L1_gate": {
+  "name": "model.layers.1.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "6231977c48e47347",
+  "encode_rel_rms": 0.005601884028563499
+ },
+ "L1_up": {
+  "name": "model.layers.1.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "4011539c9bc46bfc",
+  "encode_rel_rms": 0.005901379878691032
+ },
+ "L1_down": {
+  "name": "model.layers.1.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "1dae4761d5a74683",
+  "encode_rel_rms": 0.009502785017353537
+ },
+ "L2_q": {
+  "name": "model.layers.2.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "b0f6cd365509d441",
+  "encode_rel_rms": 0.005491124552693312
+ },
+ "L2_k": {
+  "name": "model.layers.2.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "103bca779b15a603",
+  "encode_rel_rms": 0.005483107733126964
+ },
+ "L2_v": {
+  "name": "model.layers.2.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "757d2e3d0b0d9f8f",
+  "encode_rel_rms": 0.0055367406429372
+ },
+ "L2_o": {
+  "name": "model.layers.2.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "c4f9ac16543d546a",
+  "encode_rel_rms": 0.005449740170036316
+ },
+ "L2_gate": {
+  "name": "model.layers.2.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "cf9f76f4f470bde6",
+  "encode_rel_rms": 0.005815914442866002
+ },
+ "L2_up": {
+  "name": "model.layers.2.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "4e0828eb1a096e09",
+  "encode_rel_rms": 0.005514083900847515
+ },
+ "L2_down": {
+  "name": "model.layers.2.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "858ac79bf4d7ab9f",
+  "encode_rel_rms": 0.008713160669487576
+ },
+ "L3_q": {
+  "name": "model.layers.3.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "aa197379ed80c6de",
+  "encode_rel_rms": 0.0055077415575327466
+ },
+ "L3_k": {
+  "name": "model.layers.3.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "c0cad7ffc66ab059",
+  "encode_rel_rms": 0.005636639932519566
+ },
+ "L3_v": {
+  "name": "model.layers.3.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "d2a9fab949bd679b",
+  "encode_rel_rms": 0.0054628285642418315
+ },
+ "L3_o": {
+  "name": "model.layers.3.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "626450f0268de12a",
+  "encode_rel_rms": 0.005398256687540077
+ },
+ "L3_gate": {
+  "name": "model.layers.3.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "70fec8681181d8c5",
+  "encode_rel_rms": 0.005688148756739632
+ },
+ "L3_up": {
+  "name": "model.layers.3.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "5bab55d5d0cb8a8a",
+  "encode_rel_rms": 0.0055122797022549
+ },
+ "L3_down": {
+  "name": "model.layers.3.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "034f716ac14d5399",
+  "encode_rel_rms": 0.007406030226339773
+ },
+ "L4_q": {
+  "name": "model.layers.4.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "fb3b3ce788d50fb0",
+  "encode_rel_rms": 0.005591568303041624
+ },
+ "L4_k": {
+  "name": "model.layers.4.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "b6a15919fbae204d",
+  "encode_rel_rms": 0.005728273768686152
+ },
+ "L4_v": {
+  "name": "model.layers.4.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "5dc29cac535cc665",
+  "encode_rel_rms": 0.0055223615745469135
+ },
+ "L4_o": {
+  "name": "model.layers.4.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "0e1d140b57048434",
+  "encode_rel_rms": 0.0054472835459370775
+ },
+ "L4_gate": {
+  "name": "model.layers.4.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "ace94e8811ea7363",
+  "encode_rel_rms": 0.005719753394845873
+ },
+ "L4_up": {
+  "name": "model.layers.4.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "0262ea172f76d056",
+  "encode_rel_rms": 0.0056044260550453424
+ },
+ "L4_down": {
+  "name": "model.layers.4.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "5fef83fa81ec70a2",
+  "encode_rel_rms": 0.00714639965635422
+ },
+ "L5_q": {
+  "name": "model.layers.5.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "6ee55e9c0e6b98a4",
+  "encode_rel_rms": 0.005584982432585274
+ },
+ "L5_k": {
+  "name": "model.layers.5.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "4b824eee9da82bdb",
+  "encode_rel_rms": 0.005634943493740609
+ },
+ "L5_v": {
+  "name": "model.layers.5.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "3be7675826d26734",
+  "encode_rel_rms": 0.005539069406907372
+ },
+ "L5_o": {
+  "name": "model.layers.5.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "cabd9fd3e6ad4d52",
+  "encode_rel_rms": 0.0054596262164744915
+ },
+ "L5_gate": {
+  "name": "model.layers.5.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "b4ef0add319cadb4",
+  "encode_rel_rms": 0.005502493902712503
+ },
+ "L5_up": {
+  "name": "model.layers.5.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "9af80d7f5ca5f37d",
+  "encode_rel_rms": 0.005445066330389185
+ },
+ "L5_down": {
+  "name": "model.layers.5.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "5c3931ae0e030a4d",
+  "encode_rel_rms": 0.00622372156479272
+ },
+ "L6_q": {
+  "name": "model.layers.6.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "e066ca66ac440f15",
+  "encode_rel_rms": 0.005495112502055808
+ },
+ "L6_k": {
+  "name": "model.layers.6.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "c78bf10f40edc853",
+  "encode_rel_rms": 0.005443609568256851
+ },
+ "L6_v": {
+  "name": "model.layers.6.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "d9df63b8909dcb75",
+  "encode_rel_rms": 0.0061159261791292035
+ },
+ "L6_o": {
+  "name": "model.layers.6.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "107d606466fde305",
+  "encode_rel_rms": 0.00535393388495478
+ },
+ "L6_gate": {
+  "name": "model.layers.6.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "fb1aac6a1efe0c73",
+  "encode_rel_rms": 0.005474231263951315
+ },
+ "L6_up": {
+  "name": "model.layers.6.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "f1ededc3e2927a2f",
+  "encode_rel_rms": 0.005425834309867469
+ },
+ "L6_down": {
+  "name": "model.layers.6.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "5767f50efd8bbfe9",
+  "encode_rel_rms": 0.005956917010268326
+ },
+ "L7_q": {
+  "name": "model.layers.7.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "bd00b7c7f58845f0",
+  "encode_rel_rms": 0.0055644479005849574
+ },
+ "L7_k": {
+  "name": "model.layers.7.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "e877d04dc4914399",
+  "encode_rel_rms": 0.005807522562191757
+ },
+ "L7_v": {
+  "name": "model.layers.7.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "30cb17584da7859c",
+  "encode_rel_rms": 0.005543738386864257
+ },
+ "L7_o": {
+  "name": "model.layers.7.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "3abf28c5572b8b7a",
+  "encode_rel_rms": 0.0053898304650943606
+ },
+ "L7_gate": {
+  "name": "model.layers.7.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "1aa25040eaebda38",
+  "encode_rel_rms": 0.005468098569357857
+ },
+ "L7_up": {
+  "name": "model.layers.7.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "6be09baaf15be738",
+  "encode_rel_rms": 0.0054565288570928416
+ },
+ "L7_down": {
+  "name": "model.layers.7.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "d81d39e55e79d490",
+  "encode_rel_rms": 0.005914654360493628
+ },
+ "L8_q": {
+  "name": "model.layers.8.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "95775eb07ff44759",
+  "encode_rel_rms": 0.0054775214282658195
+ },
+ "L8_k": {
+  "name": "model.layers.8.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "a5c27f3d35386756",
+  "encode_rel_rms": 0.00548767706267996
+ },
+ "L8_v": {
+  "name": "model.layers.8.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "9de7272644c1a081",
+  "encode_rel_rms": 0.005539487723583986
+ },
+ "L8_o": {
+  "name": "model.layers.8.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "1d81dc835a85579f",
+  "encode_rel_rms": 0.00538463086542862
+ },
+ "L8_gate": {
+  "name": "model.layers.8.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "067602c46a514da0",
+  "encode_rel_rms": 0.005407619536877419
+ },
+ "L8_up": {
+  "name": "model.layers.8.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "213a46fae1738df8",
+  "encode_rel_rms": 0.005413243683290947
+ },
+ "L8_down": {
+  "name": "model.layers.8.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "3d1b0b3af2c74166",
+  "encode_rel_rms": 0.0055903285796251095
+ },
+ "L9_q": {
+  "name": "model.layers.9.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "95c950413d5d1928",
+  "encode_rel_rms": 0.005467802637371225
+ },
+ "L9_k": {
+  "name": "model.layers.9.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "ddadd6ce5249969f",
+  "encode_rel_rms": 0.005515181226453691
+ },
+ "L9_v": {
+  "name": "model.layers.9.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "e5d4699fd2b462d5",
+  "encode_rel_rms": 0.005516466090431484
+ },
+ "L9_o": {
+  "name": "model.layers.9.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "3e65bec06457ba78",
+  "encode_rel_rms": 0.005379386017665125
+ },
+ "L9_gate": {
+  "name": "model.layers.9.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "3c12a79c8ddcc50b",
+  "encode_rel_rms": 0.0054359504531644775
+ },
+ "L9_up": {
+  "name": "model.layers.9.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "9f869d1e68dc973a",
+  "encode_rel_rms": 0.0054396330284910265
+ },
+ "L9_down": {
+  "name": "model.layers.9.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "d1d829c06c4a6080",
+  "encode_rel_rms": 0.005688707443237969
+ },
+ "L10_q": {
+  "name": "model.layers.10.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "bdd9c5c9f11d7dfb",
+  "encode_rel_rms": 0.005654334260117433
+ },
+ "L10_k": {
+  "name": "model.layers.10.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "4f13c18471b2c9ec",
+  "encode_rel_rms": 0.00581346527703834
+ },
+ "L10_v": {
+  "name": "model.layers.10.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "1cdf962050c1f0a6",
+  "encode_rel_rms": 0.005622423628794749
+ },
+ "L10_o": {
+  "name": "model.layers.10.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "5882ad52228ae21f",
+  "encode_rel_rms": 0.005423309245316519
+ },
+ "L10_gate": {
+  "name": "model.layers.10.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "ccddf68fdbab3afb",
+  "encode_rel_rms": 0.005444915181489878
+ },
+ "L10_up": {
+  "name": "model.layers.10.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "6dd6587c32a17e43",
+  "encode_rel_rms": 0.005454521432907884
+ },
+ "L10_down": {
+  "name": "model.layers.10.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "7e5d8206a79faecb",
+  "encode_rel_rms": 0.005667549272344681
+ },
+ "L11_q": {
+  "name": "model.layers.11.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "c642bdbc0c639af6",
+  "encode_rel_rms": 0.005481982369955369
+ },
+ "L11_k": {
+  "name": "model.layers.11.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "b78f79c64c9fecf6",
+  "encode_rel_rms": 0.00563502487984774
+ },
+ "L11_v": {
+  "name": "model.layers.11.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "7b5a3a4ca18d6487",
+  "encode_rel_rms": 0.0056352778923528645
+ },
+ "L11_o": {
+  "name": "model.layers.11.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "f25fe2ebf9e4a8f5",
+  "encode_rel_rms": 0.0054469839762545874
+ },
+ "L11_gate": {
+  "name": "model.layers.11.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "40fb1d1c282086cf",
+  "encode_rel_rms": 0.005473802023622339
+ },
+ "L11_up": {
+  "name": "model.layers.11.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "0b9c46baa5c51ef1",
+  "encode_rel_rms": 0.00544955091553586
+ },
+ "L11_down": {
+  "name": "model.layers.11.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "a26359879066a49f",
+  "encode_rel_rms": 0.005634249076162191
+ },
+ "L12_q": {
+  "name": "model.layers.12.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "1e5e651ff6bff87f",
+  "encode_rel_rms": 0.005507899684102835
+ },
+ "L12_k": {
+  "name": "model.layers.12.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "af0fe225efbeed6a",
+  "encode_rel_rms": 0.005555853264198756
+ },
+ "L12_v": {
+  "name": "model.layers.12.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "0f8e3484dbf3e5a2",
+  "encode_rel_rms": 0.0055504979495105975
+ },
+ "L12_o": {
+  "name": "model.layers.12.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "6676a758a11cd9ef",
+  "encode_rel_rms": 0.005392266275042156
+ },
+ "L12_gate": {
+  "name": "model.layers.12.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "0a5b573fb2e1e617",
+  "encode_rel_rms": 0.005447149259622896
+ },
+ "L12_up": {
+  "name": "model.layers.12.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "01f27ecda236d5a6",
+  "encode_rel_rms": 0.005458841365778643
+ },
+ "L12_down": {
+  "name": "model.layers.12.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "ba1b3173e3da64ce",
+  "encode_rel_rms": 0.0056299592386415374
+ },
+ "L13_q": {
+  "name": "model.layers.13.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "2cae96f30bf14205",
+  "encode_rel_rms": 0.005656367325046052
+ },
+ "L13_k": {
+  "name": "model.layers.13.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "9216171be866ef7c",
+  "encode_rel_rms": 0.005651607375565672
+ },
+ "L13_v": {
+  "name": "model.layers.13.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "e98ff8ff436fc665",
+  "encode_rel_rms": 0.005500150132567819
+ },
+ "L13_o": {
+  "name": "model.layers.13.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "54eec4cd68387186",
+  "encode_rel_rms": 0.005419971841622784
+ },
+ "L13_gate": {
+  "name": "model.layers.13.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "f55aacca329e0ffb",
+  "encode_rel_rms": 0.005460033141941924
+ },
+ "L13_up": {
+  "name": "model.layers.13.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "c346782ff8ec4319",
+  "encode_rel_rms": 0.0054658824904316484
+ },
+ "L13_down": {
+  "name": "model.layers.13.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "605e05cb95ca1696",
+  "encode_rel_rms": 0.0055251953512651655
+ },
+ "L14_q": {
+  "name": "model.layers.14.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "63d96e0ae50d465c",
+  "encode_rel_rms": 0.005474951359415132
+ },
+ "L14_k": {
+  "name": "model.layers.14.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "d97b000e5545e21b",
+  "encode_rel_rms": 0.0055301325629698184
+ },
+ "L14_v": {
+  "name": "model.layers.14.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "b18051ee35ed4d03",
+  "encode_rel_rms": 0.005508337168773999
+ },
+ "L14_o": {
+  "name": "model.layers.14.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "a15e861236ae9c3b",
+  "encode_rel_rms": 0.005407642260179726
+ },
+ "L14_gate": {
+  "name": "model.layers.14.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "f4a236e72b906f53",
+  "encode_rel_rms": 0.005458615978306472
+ },
+ "L14_up": {
+  "name": "model.layers.14.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "6d5eca2e38d227d6",
+  "encode_rel_rms": 0.005476390309639112
+ },
+ "L14_down": {
+  "name": "model.layers.14.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "ac69e9dbb6bcdb9e",
+  "encode_rel_rms": 0.005548616819095102
+ },
+ "L15_q": {
+  "name": "model.layers.15.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "fd68450614675a52",
+  "encode_rel_rms": 0.005491859456394819
+ },
+ "L15_k": {
+  "name": "model.layers.15.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "7b845af659edcee5",
+  "encode_rel_rms": 0.005610658391131119
+ },
+ "L15_v": {
+  "name": "model.layers.15.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "42b72c5955b803ed",
+  "encode_rel_rms": 0.005574814879095872
+ },
+ "L15_o": {
+  "name": "model.layers.15.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "2dceb49ba68286f9",
+  "encode_rel_rms": 0.005425179948611518
+ },
+ "L15_gate": {
+  "name": "model.layers.15.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "b0df1da1ab63d45d",
+  "encode_rel_rms": 0.005483559573003273
+ },
+ "L15_up": {
+  "name": "model.layers.15.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "28aece8ce556a2cc",
+  "encode_rel_rms": 0.005487002833945185
+ },
+ "L15_down": {
+  "name": "model.layers.15.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "e0ac63f329ecff6f",
+  "encode_rel_rms": 0.005579080064798279
+ },
+ "L16_q": {
+  "name": "model.layers.16.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "f4a8cf13398b7a40",
+  "encode_rel_rms": 0.005466735373481536
+ },
+ "L16_k": {
+  "name": "model.layers.16.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "f120b0366a947cf5",
+  "encode_rel_rms": 0.005643806390523846
+ },
+ "L16_v": {
+  "name": "model.layers.16.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "a6b8d6d0796a57cf",
+  "encode_rel_rms": 0.005516073032872817
+ },
+ "L16_o": {
+  "name": "model.layers.16.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "90241e24de30a7cb",
+  "encode_rel_rms": 0.005385152969183449
+ },
+ "L16_gate": {
+  "name": "model.layers.16.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "0456e21cf3649bb4",
+  "encode_rel_rms": 0.005473028982621562
+ },
+ "L16_up": {
+  "name": "model.layers.16.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "aeea03cca86f7308",
+  "encode_rel_rms": 0.00551789531466604
+ },
+ "L16_down": {
+  "name": "model.layers.16.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "2a2e4dabcffe19d1",
+  "encode_rel_rms": 0.005567335789044244
+ },
+ "L17_q": {
+  "name": "model.layers.17.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "5a090d55e892560f",
+  "encode_rel_rms": 0.005684166937600919
+ },
+ "L17_k": {
+  "name": "model.layers.17.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "0b64efca1cdd487f",
+  "encode_rel_rms": 0.006049281899571733
+ },
+ "L17_v": {
+  "name": "model.layers.17.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "ccae32ab698a2a62",
+  "encode_rel_rms": 0.005736466334968676
+ },
+ "L17_o": {
+  "name": "model.layers.17.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "71da9dcbd63405a3",
+  "encode_rel_rms": 0.005438751211763638
+ },
+ "L17_gate": {
+  "name": "model.layers.17.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "699eb86acd00479a",
+  "encode_rel_rms": 0.005511966988979402
+ },
+ "L17_up": {
+  "name": "model.layers.17.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "5a046c5c8a55da5d",
+  "encode_rel_rms": 0.005513359664336881
+ },
+ "L17_down": {
+  "name": "model.layers.17.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "47f6e6fa1f25d3ae",
+  "encode_rel_rms": 0.0056209167652090854
+ },
+ "L18_q": {
+  "name": "model.layers.18.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "23a882c00a300524",
+  "encode_rel_rms": 0.005488610430680142
+ },
+ "L18_k": {
+  "name": "model.layers.18.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "cc6691c69422e160",
+  "encode_rel_rms": 0.005562129176782337
+ },
+ "L18_v": {
+  "name": "model.layers.18.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "800537f458202834",
+  "encode_rel_rms": 0.005515875542323345
+ },
+ "L18_o": {
+  "name": "model.layers.18.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "2c446e0c084babb6",
+  "encode_rel_rms": 0.005433255462756856
+ },
+ "L18_gate": {
+  "name": "model.layers.18.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "538b845f39e3eb4c",
+  "encode_rel_rms": 0.005528962457428766
+ },
+ "L18_up": {
+  "name": "model.layers.18.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "5c28ee0c7e61727f",
+  "encode_rel_rms": 0.005528302548989018
+ },
+ "L18_down": {
+  "name": "model.layers.18.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "5d125f95dc3e5149",
+  "encode_rel_rms": 0.005651981794657102
+ },
+ "L19_q": {
+  "name": "model.layers.19.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "97fa8010cad3c8f0",
+  "encode_rel_rms": 0.005526293780844049
+ },
+ "L19_k": {
+  "name": "model.layers.19.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "6301c8d0fbcb49c1",
+  "encode_rel_rms": 0.005662579724515886
+ },
+ "L19_v": {
+  "name": "model.layers.19.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "e5e0ecc9f2231b9c",
+  "encode_rel_rms": 0.00577519924937785
+ },
+ "L19_o": {
+  "name": "model.layers.19.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "64ca58b027ace542",
+  "encode_rel_rms": 0.005452646325990227
+ },
+ "L19_gate": {
+  "name": "model.layers.19.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "b204b9d169374b9c",
+  "encode_rel_rms": 0.005568511242266352
+ },
+ "L19_up": {
+  "name": "model.layers.19.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "a3a9ff0f72b601f0",
+  "encode_rel_rms": 0.005585066772613967
+ },
+ "L19_down": {
+  "name": "model.layers.19.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "51ccfba0a24781e1",
+  "encode_rel_rms": 0.005700790136184786
+ },
+ "L20_q": {
+  "name": "model.layers.20.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "2fc9a0f4e6423948",
+  "encode_rel_rms": 0.005750047068608338
+ },
+ "L20_k": {
+  "name": "model.layers.20.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "ffa9a5a91bd6ba30",
+  "encode_rel_rms": 0.00571521791442083
+ },
+ "L20_v": {
+  "name": "model.layers.20.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "ac95666d56e811fa",
+  "encode_rel_rms": 0.006033184867522857
+ },
+ "L20_o": {
+  "name": "model.layers.20.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "892882112ced4558",
+  "encode_rel_rms": 0.00547798789564515
+ },
+ "L20_gate": {
+  "name": "model.layers.20.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "0d22d1b21d3266c6",
+  "encode_rel_rms": 0.005617199529989854
+ },
+ "L20_up": {
+  "name": "model.layers.20.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "03e18f83fc8ed299",
+  "encode_rel_rms": 0.005591480610923307
+ },
+ "L20_down": {
+  "name": "model.layers.20.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "0809fdc50ac82761",
+  "encode_rel_rms": 0.0058003681705300104
+ },
+ "L21_q": {
+  "name": "model.layers.21.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "06e84f2e37a0d8bf",
+  "encode_rel_rms": 0.005527593054777477
+ },
+ "L21_k": {
+  "name": "model.layers.21.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "3b72f308dfc57681",
+  "encode_rel_rms": 0.0057629754949148695
+ },
+ "L21_v": {
+  "name": "model.layers.21.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "52ea8551dd4bede9",
+  "encode_rel_rms": 0.005599706883330002
+ },
+ "L21_o": {
+  "name": "model.layers.21.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "c64d6c25a9002ce7",
+  "encode_rel_rms": 0.005439256765387519
+ },
+ "L21_gate": {
+  "name": "model.layers.21.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "dacc9748b85e3cc1",
+  "encode_rel_rms": 0.005574145796897458
+ },
+ "L21_up": {
+  "name": "model.layers.21.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "fc27d425cdd96a10",
+  "encode_rel_rms": 0.005539643852001958
+ },
+ "L21_down": {
+  "name": "model.layers.21.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "69e6483072545b2a",
+  "encode_rel_rms": 0.00564085577382022
+ },
+ "L22_q": {
+  "name": "model.layers.22.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "93d7d56abcc97fcb",
+  "encode_rel_rms": 0.005688155987515586
+ },
+ "L22_k": {
+  "name": "model.layers.22.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "540bc88f670a83a1",
+  "encode_rel_rms": 0.006160136377059605
+ },
+ "L22_v": {
+  "name": "model.layers.22.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "4e9399565d6d80a9",
+  "encode_rel_rms": 0.005817963991284754
+ },
+ "L22_o": {
+  "name": "model.layers.22.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "31410968219f7af8",
+  "encode_rel_rms": 0.005423621901469695
+ },
+ "L22_gate": {
+  "name": "model.layers.22.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "086adffdc14bdb86",
+  "encode_rel_rms": 0.005534989008831877
+ },
+ "L22_up": {
+  "name": "model.layers.22.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "02883f1a6cb21786",
+  "encode_rel_rms": 0.005523117915651229
+ },
+ "L22_down": {
+  "name": "model.layers.22.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "c4cf7acd3264dfc8",
+  "encode_rel_rms": 0.005619010003944932
+ },
+ "L23_q": {
+  "name": "model.layers.23.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "95faf204458abda5",
+  "encode_rel_rms": 0.005855922017141377
+ },
+ "L23_k": {
+  "name": "model.layers.23.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "fbde88cf18f644c0",
+  "encode_rel_rms": 0.005743277660758792
+ },
+ "L23_v": {
+  "name": "model.layers.23.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "1185f3c53e1dfec5",
+  "encode_rel_rms": 0.005547563624189008
+ },
+ "L23_o": {
+  "name": "model.layers.23.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "21bed91fde578390",
+  "encode_rel_rms": 0.005430619394498984
+ },
+ "L23_gate": {
+  "name": "model.layers.23.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "b1b486014e0c4f2b",
+  "encode_rel_rms": 0.005599849397207732
+ },
+ "L23_up": {
+  "name": "model.layers.23.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "73c042f83f0086fc",
+  "encode_rel_rms": 0.005559593637005783
+ },
+ "L23_down": {
+  "name": "model.layers.23.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "2a4e4be8f4064303",
+  "encode_rel_rms": 0.00563974669143215
+ },
+ "L24_q": {
+  "name": "model.layers.24.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "f41932d2e5492d7d",
+  "encode_rel_rms": 0.005494275624296245
+ },
+ "L24_k": {
+  "name": "model.layers.24.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "2413b1c159aebe81",
+  "encode_rel_rms": 0.005553622972248127
+ },
+ "L24_v": {
+  "name": "model.layers.24.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "c2faaeac7e5faf3e",
+  "encode_rel_rms": 0.005599340596487575
+ },
+ "L24_o": {
+  "name": "model.layers.24.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "34574f7e168ca963",
+  "encode_rel_rms": 0.0054278260131754305
+ },
+ "L24_gate": {
+  "name": "model.layers.24.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "e9b01457cbb260e1",
+  "encode_rel_rms": 0.005566431837326381
+ },
+ "L24_up": {
+  "name": "model.layers.24.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "a7131844fbb101ca",
+  "encode_rel_rms": 0.005527030153439335
+ },
+ "L24_down": {
+  "name": "model.layers.24.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "561b2bd8b85ce879",
+  "encode_rel_rms": 0.005590558349855148
+ },
+ "L25_q": {
+  "name": "model.layers.25.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "74dfb6834825fbbf",
+  "encode_rel_rms": 0.0054993387639222764
+ },
+ "L25_k": {
+  "name": "model.layers.25.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "314df94b2e9a655e",
+  "encode_rel_rms": 0.005662965942266652
+ },
+ "L25_v": {
+  "name": "model.layers.25.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "699fd0cad9118f1d",
+  "encode_rel_rms": 0.005658027944668137
+ },
+ "L25_o": {
+  "name": "model.layers.25.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "57856f62fe338c1e",
+  "encode_rel_rms": 0.005448532092413012
+ },
+ "L25_gate": {
+  "name": "model.layers.25.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "9f10ad0c48ffa7a8",
+  "encode_rel_rms": 0.005596274761421299
+ },
+ "L25_up": {
+  "name": "model.layers.25.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "ee32a9de2e3dc846",
+  "encode_rel_rms": 0.005524282858693566
+ },
+ "L25_down": {
+  "name": "model.layers.25.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "b2f54a912884917b",
+  "encode_rel_rms": 0.005627517628329004
+ },
+ "L26_q": {
+  "name": "model.layers.26.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "b2dcb1b1cb176373",
+  "encode_rel_rms": 0.0055008879388662064
+ },
+ "L26_k": {
+  "name": "model.layers.26.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "661dfc2e3c9f14ab",
+  "encode_rel_rms": 0.005544550655165783
+ },
+ "L26_v": {
+  "name": "model.layers.26.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "a39fc332bb266bd1",
+  "encode_rel_rms": 0.0057039499197098125
+ },
+ "L26_o": {
+  "name": "model.layers.26.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "9378001e67c7431b",
+  "encode_rel_rms": 0.005417362665199977
+ },
+ "L26_gate": {
+  "name": "model.layers.26.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "fe0392b581d39847",
+  "encode_rel_rms": 0.005654058561396796
+ },
+ "L26_up": {
+  "name": "model.layers.26.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "dc47dbd430cb94d4",
+  "encode_rel_rms": 0.005557691049573781
+ },
+ "L26_down": {
+  "name": "model.layers.26.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "e206ab832dc0b003",
+  "encode_rel_rms": 0.005666928423194452
+ },
+ "L27_q": {
+  "name": "model.layers.27.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "b9cb32af2a1db94f",
+  "encode_rel_rms": 0.005877918629445793
+ },
+ "L27_k": {
+  "name": "model.layers.27.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "b211400c68554d3a",
+  "encode_rel_rms": 0.005635773817479423
+ },
+ "L27_v": {
+  "name": "model.layers.27.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "a178b48b04373604",
+  "encode_rel_rms": 0.005805122287994693
+ },
+ "L27_o": {
+  "name": "model.layers.27.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "e977f66280febf56",
+  "encode_rel_rms": 0.005416731440230335
+ },
+ "L27_gate": {
+  "name": "model.layers.27.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "5b7dc43e07a4b7ee",
+  "encode_rel_rms": 0.005623472237745454
+ },
+ "L27_up": {
+  "name": "model.layers.27.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "7b1a7c28912ba556",
+  "encode_rel_rms": 0.005527021071539289
+ },
+ "L27_down": {
+  "name": "model.layers.27.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "db982fa9bc170ac5",
+  "encode_rel_rms": 0.005601750749709594
+ },
+ "L28_q": {
+  "name": "model.layers.28.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "7f192ddbb07dafba",
+  "encode_rel_rms": 0.005626250558610624
+ },
+ "L28_k": {
+  "name": "model.layers.28.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "b3c1e50f6d9a4595",
+  "encode_rel_rms": 0.005607827735609671
+ },
+ "L28_v": {
+  "name": "model.layers.28.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "7c6936bbfb0ff144",
+  "encode_rel_rms": 0.005822552149788575
+ },
+ "L28_o": {
+  "name": "model.layers.28.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "a184c119dd9d7766",
+  "encode_rel_rms": 0.005390836858029324
+ },
+ "L28_gate": {
+  "name": "model.layers.28.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "f828584a5a3c6e1d",
+  "encode_rel_rms": 0.005566725126201375
+ },
+ "L28_up": {
+  "name": "model.layers.28.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "209dfcd23a14f63e",
+  "encode_rel_rms": 0.005495429307903806
+ },
+ "L28_down": {
+  "name": "model.layers.28.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "06bec17d4adbf5a2",
+  "encode_rel_rms": 0.005515448185570957
+ },
+ "L29_q": {
+  "name": "model.layers.29.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "06fc29696882666c",
+  "encode_rel_rms": 0.005527287544874727
+ },
+ "L29_k": {
+  "name": "model.layers.29.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "0a7c2943f7097dbf",
+  "encode_rel_rms": 0.0056545828360506055
+ },
+ "L29_v": {
+  "name": "model.layers.29.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "f4ae0ab889edb7a3",
+  "encode_rel_rms": 0.005473114008682272
+ },
+ "L29_o": {
+  "name": "model.layers.29.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "ed23b6737ac2c1d5",
+  "encode_rel_rms": 0.005384784229146551
+ },
+ "L29_gate": {
+  "name": "model.layers.29.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "33948a5c5581b501",
+  "encode_rel_rms": 0.005551916752560612
+ },
+ "L29_up": {
+  "name": "model.layers.29.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "ef61f0424901743d",
+  "encode_rel_rms": 0.0054923055905231255
+ },
+ "L29_down": {
+  "name": "model.layers.29.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "8e147b0d3d9c7ca5",
+  "encode_rel_rms": 0.005508385077779743
+ },
+ "L30_q": {
+  "name": "model.layers.30.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "66f67f396882f271",
+  "encode_rel_rms": 0.005612250433326376
+ },
+ "L30_k": {
+  "name": "model.layers.30.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "fc0f965b73686710",
+  "encode_rel_rms": 0.005614539568312441
+ },
+ "L30_v": {
+  "name": "model.layers.30.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "34f6d80025b6954f",
+  "encode_rel_rms": 0.006487007869527706
+ },
+ "L30_o": {
+  "name": "model.layers.30.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "e6422912ffedd10a",
+  "encode_rel_rms": 0.005419163313541718
+ },
+ "L30_gate": {
+  "name": "model.layers.30.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "38554b9f64208de1",
+  "encode_rel_rms": 0.005586441977035453
+ },
+ "L30_up": {
+  "name": "model.layers.30.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "8f945f9301f46835",
+  "encode_rel_rms": 0.005546448718745873
+ },
+ "L30_down": {
+  "name": "model.layers.30.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "ef6d43b9903f0462",
+  "encode_rel_rms": 0.005621467447147206
+ },
+ "L31_q": {
+  "name": "model.layers.31.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "8a234ac9e441fa4a",
+  "encode_rel_rms": 0.0056293840900350995
+ },
+ "L31_k": {
+  "name": "model.layers.31.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "be2af978ff51be09",
+  "encode_rel_rms": 0.005863257901548075
+ },
+ "L31_v": {
+  "name": "model.layers.31.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "9ee69b80f8fe38e1",
+  "encode_rel_rms": 0.0066776829253549766
+ },
+ "L31_o": {
+  "name": "model.layers.31.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "709684b5852b7b0e",
+  "encode_rel_rms": 0.005471006551385636
+ },
+ "L31_gate": {
+  "name": "model.layers.31.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "e9725093188825f9",
+  "encode_rel_rms": 0.005613623322774725
+ },
+ "L31_up": {
+  "name": "model.layers.31.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "ffb4496c02c1dd19",
+  "encode_rel_rms": 0.005550837558539421
+ },
+ "L31_down": {
+  "name": "model.layers.31.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "ef951fe3f6126ec0",
+  "encode_rel_rms": 0.005589047975931722
+ },
+ "L32_q": {
+  "name": "model.layers.32.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "1ace315ea65ca355",
+  "encode_rel_rms": 0.005656039031479853
+ },
+ "L32_k": {
+  "name": "model.layers.32.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "be3f51366ea01bb6",
+  "encode_rel_rms": 0.005997315193608804
+ },
+ "L32_v": {
+  "name": "model.layers.32.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "56f885bfb0f7b107",
+  "encode_rel_rms": 0.007134328713643211
+ },
+ "L32_o": {
+  "name": "model.layers.32.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "841d41feffe27f4d",
+  "encode_rel_rms": 0.00540994923160924
+ },
+ "L32_gate": {
+  "name": "model.layers.32.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "f204b874208b1619",
+  "encode_rel_rms": 0.005502932106238506
+ },
+ "L32_up": {
+  "name": "model.layers.32.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "634e40e54a5b8591",
+  "encode_rel_rms": 0.005457285537227393
+ },
+ "L32_down": {
+  "name": "model.layers.32.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "155171743e4d5c16",
+  "encode_rel_rms": 0.005464316543226751
+ },
+ "L33_q": {
+  "name": "model.layers.33.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "290c91fabcbfe036",
+  "encode_rel_rms": 0.00580707602205491
+ },
+ "L33_k": {
+  "name": "model.layers.33.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "8b0ff1ce47e2fc56",
+  "encode_rel_rms": 0.005939763836712301
+ },
+ "L33_v": {
+  "name": "model.layers.33.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "ed2db019a72c243b",
+  "encode_rel_rms": 0.0067436549504660895
+ },
+ "L33_o": {
+  "name": "model.layers.33.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "1c269131c4cadada",
+  "encode_rel_rms": 0.005413303860269893
+ },
+ "L33_gate": {
+  "name": "model.layers.33.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "5bd22cd39747c8a9",
+  "encode_rel_rms": 0.005488658787271698
+ },
+ "L33_up": {
+  "name": "model.layers.33.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "c30bad01d04c79ee",
+  "encode_rel_rms": 0.0055248973977364115
+ },
+ "L33_down": {
+  "name": "model.layers.33.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "5dfe7729a925c082",
+  "encode_rel_rms": 0.005546314277914219
+ },
+ "L34_q": {
+  "name": "model.layers.34.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "327563dc6f5eb2eb",
+  "encode_rel_rms": 0.005477185605932218
+ },
+ "L34_k": {
+  "name": "model.layers.34.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "cb0fd1759204ce24",
+  "encode_rel_rms": 0.005598335020470703
+ },
+ "L34_v": {
+  "name": "model.layers.34.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "5c35828de6bf2a31",
+  "encode_rel_rms": 0.005581592431534289
+ },
+ "L34_o": {
+  "name": "model.layers.34.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "a54973dff159472c",
+  "encode_rel_rms": 0.0054156615272315176
+ },
+ "L34_gate": {
+  "name": "model.layers.34.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "53ab926cb7b680f2",
+  "encode_rel_rms": 0.0054242613764559685
+ },
+ "L34_up": {
+  "name": "model.layers.34.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "64b4acce62375f39",
+  "encode_rel_rms": 0.005403202958582521
+ },
+ "L34_down": {
+  "name": "model.layers.34.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "aafb260cf34180a8",
+  "encode_rel_rms": 0.005463660790728927
+ },
+ "L35_q": {
+  "name": "model.layers.35.self_attn.q_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "d016bd84c29237bf",
+  "encode_rel_rms": 0.005495385385956616
+ },
+ "L35_k": {
+  "name": "model.layers.35.self_attn.k_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "a3d99b4db1f77a1a",
+  "encode_rel_rms": 0.005637983875209031
+ },
+ "L35_v": {
+  "name": "model.layers.35.self_attn.v_proj.weight",
+  "shape": [
+   256,
+   2048
+  ],
+  "packed_bytes": 557056,
+  "src_sha256_16": "32101e3d231366a3",
+  "encode_rel_rms": 0.005606468196492025
+ },
+ "L35_o": {
+  "name": "model.layers.35.self_attn.o_proj.weight",
+  "shape": [
+   2048,
+   2048
+  ],
+  "packed_bytes": 4456448,
+  "src_sha256_16": "664726718d3b8318",
+  "encode_rel_rms": 0.005419450339400108
+ },
+ "L35_gate": {
+  "name": "model.layers.35.mlp.gate_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "215201c07f9f134e",
+  "encode_rel_rms": 0.005415925577786721
+ },
+ "L35_up": {
+  "name": "model.layers.35.mlp.up_proj.weight",
+  "shape": [
+   11008,
+   2048
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "cb35e60e545e3259",
+  "encode_rel_rms": 0.005415939071860874
+ },
+ "L35_down": {
+  "name": "model.layers.35.mlp.down_proj.weight",
+  "shape": [
+   2048,
+   11008
+  ],
+  "packed_bytes": 23953408,
+  "src_sha256_16": "ca8a90022cb3584a",
+  "encode_rel_rms": 0.005678743118965481
+ },
+ "_totals": {
+  "packed_bytes_all": 3278553088,
+  "worst_rel_rms": 0.009502785017353537,
+  "worst_tag": "L1_down",
+  "n_linears": 253
+ }
+}
