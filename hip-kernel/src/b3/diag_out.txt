@@ -1,0 +1,23 @@
+DEV AMD Radeon RX 5700 XT
+LOADED /opt/rocm-7.2.4/lib/libhipblas.so.3.2.70204
+LOADED /opt/rocm-7.2.4/lib/libhipblaslt.so.1.2.70204
+LOADED /opt/rocm-7.2.4/lib/librocblas.so.5.2.70204
+HANDLE True
+CALLING carrier_linear tiny
+
+rocBLAS error: Cannot read /opt/rocm-7.2.4/lib/rocblas/library/TensileLibrary.dat: No such file or directory for GPU arch : gfx1010
+ List of available TensileLibrary Files : 
+"/opt/rocm-7.2.4/lib/rocblas/library/TensileLibrary_lazy_gfx1102.dat"
+"/opt/rocm-7.2.4/lib/rocblas/library/TensileLibrary_lazy_gfx1201.dat"
+"/opt/rocm-7.2.4/lib/rocblas/library/TensileLibrary_lazy_gfx942.dat"
+"/opt/rocm-7.2.4/lib/rocblas/library/TensileLibrary_lazy_gfx1150.dat"
+"/opt/rocm-7.2.4/lib/rocblas/library/TensileLibrary_lazy_gfx90a.dat"
+"/opt/rocm-7.2.4/lib/rocblas/library/TensileLibrary_lazy_gfx1101.dat"
+"/opt/rocm-7.2.4/lib/rocblas/library/TensileLibrary_lazy_gfx950.dat"
+"/opt/rocm-7.2.4/lib/rocblas/library/TensileLibrary_lazy_gfx1100.dat"
+"/opt/rocm-7.2.4/lib/rocblas/library/TensileLibrary_lazy_gfx1151.dat"
+"/opt/rocm-7.2.4/lib/rocblas/library/TensileLibrary_lazy_gfx908.dat"
+"/opt/rocm-7.2.4/lib/rocblas/library/TensileLibrary_lazy_gfx1200.dat"
+"/opt/rocm-7.2.4/lib/rocblas/library/TensileLibrary_lazy_gfx1030.dat"
+timeout: the monitored command dumped core
+Aborted

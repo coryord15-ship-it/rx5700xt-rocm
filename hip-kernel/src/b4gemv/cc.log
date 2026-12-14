@@ -1,0 +1,129 @@
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:5: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |     ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:25: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |                         ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:5: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |     ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:310:45: note: in instantiation of function template specialization 'timeit_f<(lambda at /home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:315:15) &>' requested here
+  310 |     for(int r = 0; r < 5; r++) ts.push_back(timeit_f(launch, 5));
+      |                                             ^
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:25: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |                         ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:5: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |     ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:310:45: note: in instantiation of function template specialization 'timeit_f<(lambda at /home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:316:15) &>' requested here
+  310 |     for(int r = 0; r < 5; r++) ts.push_back(timeit_f(launch, 5));
+      |                                             ^
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:25: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |                         ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:5: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |     ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:310:45: note: in instantiation of function template specialization 'timeit_f<(lambda at /home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:317:15) &>' requested here
+  310 |     for(int r = 0; r < 5; r++) ts.push_back(timeit_f(launch, 5));
+      |                                             ^
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:25: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |                         ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:5: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |     ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:310:45: note: in instantiation of function template specialization 'timeit_f<(lambda at /home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:318:15) &>' requested here
+  310 |     for(int r = 0; r < 5; r++) ts.push_back(timeit_f(launch, 5));
+      |                                             ^
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:25: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |                         ^~~~~~~~~~~~~~~~~~
+10 warnings generated when compiling for gfx1010.
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:5: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |     ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:25: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |                         ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:5: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |     ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:310:45: note: in instantiation of function template specialization 'timeit_f<(lambda at /home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:315:15) &>' requested here
+  310 |     for(int r = 0; r < 5; r++) ts.push_back(timeit_f(launch, 5));
+      |                                             ^
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:25: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |                         ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:5: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |     ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:310:45: note: in instantiation of function template specialization 'timeit_f<(lambda at /home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:316:15) &>' requested here
+  310 |     for(int r = 0; r < 5; r++) ts.push_back(timeit_f(launch, 5));
+      |                                             ^
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:25: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |                         ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:5: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |     ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:310:45: note: in instantiation of function template specialization 'timeit_f<(lambda at /home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:317:15) &>' requested here
+  310 |     for(int r = 0; r < 5; r++) ts.push_back(timeit_f(launch, 5));
+      |                                             ^
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:25: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |                         ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:5: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |     ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:310:45: note: in instantiation of function template specialization 'timeit_f<(lambda at /home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:318:15) &>' requested here
+  310 |     for(int r = 0; r < 5; r++) ts.push_back(timeit_f(launch, 5));
+      |                                             ^
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:25: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |                         ^~~~~~~~~~~~~~~~~~
+10 warnings generated when compiling for gfx1201.
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:5: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |     ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:25: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |                         ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:5: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |     ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:310:45: note: in instantiation of function template specialization 'timeit_f<(lambda at /home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:315:15) &>' requested here
+  310 |     for(int r = 0; r < 5; r++) ts.push_back(timeit_f(launch, 5));
+      |                                             ^
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:25: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |                         ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:5: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |     ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:310:45: note: in instantiation of function template specialization 'timeit_f<(lambda at /home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:316:15) &>' requested here
+  310 |     for(int r = 0; r < 5; r++) ts.push_back(timeit_f(launch, 5));
+      |                                             ^
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:25: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |                         ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:5: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |     ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:310:45: note: in instantiation of function template specialization 'timeit_f<(lambda at /home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:317:15) &>' requested here
+  310 |     for(int r = 0; r < 5; r++) ts.push_back(timeit_f(launch, 5));
+      |                                             ^
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:25: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |                         ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:5: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |     ^~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:310:45: note: in instantiation of function template specialization 'timeit_f<(lambda at /home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:318:15) &>' requested here
+  310 |     for(int r = 0; r < 5; r++) ts.push_back(timeit_f(launch, 5));
+      |                                             ^
+/home/user/hip-kernel/b4gemv/b8x2_gemv_b4.hip.cpp:256:25: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  256 |     hipEventDestroy(a); hipEventDestroy(b);
+      |                         ^~~~~~~~~~~~~~~~~~
+10 warnings generated when compiling for host.
