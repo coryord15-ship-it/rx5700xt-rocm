@@ -1,0 +1,19 @@
+DEVICE AMD Radeon RX 5700 XT arch=gfx1010:xnack-
+RSLT grade gemm_q81 M=64 K=128 N=64 maxabs=1.073e-07 rel=7.109e-08 PASS
+RSLT grade gemm_f16 M=64 K=128 N=64 maxabs=3.264e-04 rel=2.162e-04 PASS
+RSLT grade gemm_q81 M=256 K=1024 N=256 maxabs=1.294e-06 rel=2.027e-07 PASS
+RSLT grade gemm_f16 M=256 K=1024 N=256 maxabs=1.085e-03 rel=1.700e-04 PASS
+RSLT grade gemm_q81 M=1024 K=1024 N=1024 maxabs=1.416e-06 rel=2.027e-07 PASS
+RSLT grade gemm_f16 M=1024 K=1024 N=1024 maxabs=1.430e-03 rel=2.046e-04 PASS
+RSLT time carrier_gemm M=1024 K=1024 N=1024 med_ms=0.448 GFLOPS=4792.6
+RSLT time gemm_q81 M=1024 K=1024 N=1024 med_ms=0.629 GFLOPS=3413.2
+RSLT time gemm_f16 M=1024 K=1024 N=1024 med_ms=1.867 GFLOPS=1150.5
+RSLT grade gemm_q81 M=4096 K=4096 N=4096 maxabs=8.243e-06 rel=5.725e-07 PASS
+RSLT grade gemm_f16 M=4096 K=4096 N=4096 maxabs=3.158e-03 rel=2.193e-04 PASS
+RSLT time carrier_gemm M=4096 K=4096 N=4096 med_ms=27.376 GFLOPS=5020.4
+RSLT time gemm_q81 M=4096 K=4096 N=4096 med_ms=61.528 GFLOPS=2233.8
+RSLT time gemm_f16 M=4096 K=4096 N=4096 med_ms=159.473 GFLOPS=861.8
+RSLT grade gemv_q81 M=4096 K=4096 maxabs=7.673e-07 rel=8.756e-08 PASS
+RSLT time carrier_gemm M=4096 K=4096 N=1 med_ms=1.183 GFLOPS=28.4
+RSLT time gemv_q81 M=4096 K=4096 med_ms=0.061 GBs=293.5
+ALLDONE
