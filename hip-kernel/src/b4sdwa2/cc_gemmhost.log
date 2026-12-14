@@ -1,0 +1,12 @@
+/home/user/hip-kernel/b4sdwa2/gemmhost.cpp:168:39: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  168 |           t_asm.push_back(timeit([&]{ launch_asm(); }, 3));
+      |                                       ^~~~~~~~~~~~
+1 warning generated when compiling for gfx1010.
+/home/user/hip-kernel/b4sdwa2/gemmhost.cpp:168:39: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  168 |           t_asm.push_back(timeit([&]{ launch_asm(); }, 3));
+      |                                       ^~~~~~~~~~~~
+1 warning generated when compiling for gfx1201.
+/home/user/hip-kernel/b4sdwa2/gemmhost.cpp:168:39: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  168 |           t_asm.push_back(timeit([&]{ launch_asm(); }, 3));
+      |                                       ^~~~~~~~~~~~
+1 warning generated when compiling for host.

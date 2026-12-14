@@ -1,0 +1,117 @@
+/home/user/hip-kernel/b4sdwa/probe.cpp:40:49: error: sdwa variant of this instruction is not supported
+   40 |   int w0 = (int)(int8_t)(w);       asm volatile("v_mul_i32_i24_sdwa %0, %1, %2 dst_sel:DWORD src1_sel:BYTE_0" : "=v"(p) : "v"(w0), "v"(x)); r += p;
+      |                                                 ^
+<inline asm>:1:2: note: instantiated into assembly here
+    1 |         v_mul_i32_i24_sdwa v7, v7, v5 dst_sel:DWORD src1_sel:BYTE_0
+      |         ^
+/home/user/hip-kernel/b4sdwa/probe.cpp:41:49: error: sdwa variant of this instruction is not supported
+   41 |   int w1 = (int)(int8_t)(w >> 8);  asm volatile("v_mul_i32_i24_sdwa %0, %1, %2 dst_sel:DWORD src1_sel:BYTE_1" : "=v"(p) : "v"(w1), "v"(x)); r += p;
+      |                                                 ^
+<inline asm>:1:2: note: instantiated into assembly here
+    1 |         v_mul_i32_i24_sdwa v8, v8, v5 dst_sel:DWORD src1_sel:BYTE_1
+      |         ^
+/home/user/hip-kernel/b4sdwa/probe.cpp:42:49: error: sdwa variant of this instruction is not supported
+   42 |   int w2 = (int)(int8_t)(w >> 16); asm volatile("v_mul_i32_i24_sdwa %0, %1, %2 dst_sel:DWORD src1_sel:BYTE_2" : "=v"(p) : "v"(w2), "v"(x)); r += p;
+      |                                                 ^
+<inline asm>:1:2: note: instantiated into assembly here
+    1 |         v_mul_i32_i24_sdwa v9, v9, v5 dst_sel:DWORD src1_sel:BYTE_2
+      |         ^
+/home/user/hip-kernel/b4sdwa/probe.cpp:43:49: error: sdwa variant of this instruction is not supported
+   43 |   int w3 = (int)(int8_t)(w >> 24); asm volatile("v_mul_i32_i24_sdwa %0, %1, %2 dst_sel:DWORD src1_sel:BYTE_3" : "=v"(p) : "v"(w3), "v"(x)); r += p;
+      |                                                 ^
+<inline asm>:1:2: note: instantiated into assembly here
+    1 |         v_mul_i32_i24_sdwa v5, v6, v5 dst_sel:DWORD src1_sel:BYTE_3
+      |         ^
+/home/user/hip-kernel/b4sdwa/probe.cpp:40:49: error: sdwa variant of this instruction is not supported
+   40 |   int w0 = (int)(int8_t)(w);       asm volatile("v_mul_i32_i24_sdwa %0, %1, %2 dst_sel:DWORD src1_sel:BYTE_0" : "=v"(p) : "v"(w0), "v"(x)); r += p;
+      |                                                 ^
+<inline asm>:1:2: note: instantiated into assembly here
+    1 |         v_mul_i32_i24_sdwa v11, v11, v6 dst_sel:DWORD src1_sel:BYTE_0
+      |         ^
+/home/user/hip-kernel/b4sdwa/probe.cpp:41:49: error: sdwa variant of this instruction is not supported
+   41 |   int w1 = (int)(int8_t)(w >> 8);  asm volatile("v_mul_i32_i24_sdwa %0, %1, %2 dst_sel:DWORD src1_sel:BYTE_1" : "=v"(p) : "v"(w1), "v"(x)); r += p;
+      |                                                 ^
+<inline asm>:1:2: note: instantiated into assembly here
+    1 |         v_mul_i32_i24_sdwa v12, v12, v6 dst_sel:DWORD src1_sel:BYTE_1
+      |         ^
+/home/user/hip-kernel/b4sdwa/probe.cpp:42:49: error: sdwa variant of this instruction is not supported
+   42 |   int w2 = (int)(int8_t)(w >> 16); asm volatile("v_mul_i32_i24_sdwa %0, %1, %2 dst_sel:DWORD src1_sel:BYTE_2" : "=v"(p) : "v"(w2), "v"(x)); r += p;
+      |                                                 ^
+<inline asm>:1:2: note: instantiated into assembly here
+    1 |         v_mul_i32_i24_sdwa v13, v13, v6 dst_sel:DWORD src1_sel:BYTE_2
+      |         ^
+/home/user/hip-kernel/b4sdwa/probe.cpp:43:49: error: sdwa variant of this instruction is not supported
+   43 |   int w3 = (int)(int8_t)(w >> 24); asm volatile("v_mul_i32_i24_sdwa %0, %1, %2 dst_sel:DWORD src1_sel:BYTE_3" : "=v"(p) : "v"(w3), "v"(x)); r += p;
+      |                                                 ^
+<inline asm>:1:2: note: instantiated into assembly here
+    1 |         v_mul_i32_i24_sdwa v6, v10, v6 dst_sel:DWORD src1_sel:BYTE_3
+      |         ^
+/home/user/hip-kernel/b4sdwa/probe.cpp:40:49: error: sdwa variant of this instruction is not supported
+   40 |   int w0 = (int)(int8_t)(w);       asm volatile("v_mul_i32_i24_sdwa %0, %1, %2 dst_sel:DWORD src1_sel:BYTE_0" : "=v"(p) : "v"(w0), "v"(x)); r += p;
+      |                                                 ^
+<inline asm>:1:2: note: instantiated into assembly here
+    1 |         v_mul_i32_i24_sdwa v15, v15, v10 dst_sel:DWORD src1_sel:BYTE_0
+      |         ^
+/home/user/hip-kernel/b4sdwa/probe.cpp:41:49: error: sdwa variant of this instruction is not supported
+   41 |   int w1 = (int)(int8_t)(w >> 8);  asm volatile("v_mul_i32_i24_sdwa %0, %1, %2 dst_sel:DWORD src1_sel:BYTE_1" : "=v"(p) : "v"(w1), "v"(x)); r += p;
+      |                                                 ^
+<inline asm>:1:2: note: instantiated into assembly here
+    1 |         v_mul_i32_i24_sdwa v16, v16, v10 dst_sel:DWORD src1_sel:BYTE_1
+      |         ^
+/home/user/hip-kernel/b4sdwa/probe.cpp:42:49: error: sdwa variant of this instruction is not supported
+   42 |   int w2 = (int)(int8_t)(w >> 16); asm volatile("v_mul_i32_i24_sdwa %0, %1, %2 dst_sel:DWORD src1_sel:BYTE_2" : "=v"(p) : "v"(w2), "v"(x)); r += p;
+      |                                                 ^
+<inline asm>:1:2: note: instantiated into assembly here
+    1 |         v_mul_i32_i24_sdwa v17, v17, v10 dst_sel:DWORD src1_sel:BYTE_2
+      |         ^
+/home/user/hip-kernel/b4sdwa/probe.cpp:43:49: error: sdwa variant of this instruction is not supported
+   43 |   int w3 = (int)(int8_t)(w >> 24); asm volatile("v_mul_i32_i24_sdwa %0, %1, %2 dst_sel:DWORD src1_sel:BYTE_3" : "=v"(p) : "v"(w3), "v"(x)); r += p;
+      |                                                 ^
+<inline asm>:1:2: note: instantiated into assembly here
+    1 |         v_mul_i32_i24_sdwa v10, v14, v10 dst_sel:DWORD src1_sel:BYTE_3
+      |         ^
+/home/user/hip-kernel/b4sdwa/probe.cpp:40:49: error: sdwa variant of this instruction is not supported
+   40 |   int w0 = (int)(int8_t)(w);       asm volatile("v_mul_i32_i24_sdwa %0, %1, %2 dst_sel:DWORD src1_sel:BYTE_0" : "=v"(p) : "v"(w0), "v"(x)); r += p;
+      |                                                 ^
+<inline asm>:1:2: note: instantiated into assembly here
+    1 |         v_mul_i32_i24_sdwa v19, v19, v14 dst_sel:DWORD src1_sel:BYTE_0
+      |         ^
+/home/user/hip-kernel/b4sdwa/probe.cpp:41:49: error: sdwa variant of this instruction is not supported
+   41 |   int w1 = (int)(int8_t)(w >> 8);  asm volatile("v_mul_i32_i24_sdwa %0, %1, %2 dst_sel:DWORD src1_sel:BYTE_1" : "=v"(p) : "v"(w1), "v"(x)); r += p;
+      |                                                 ^
+<inline asm>:1:2: note: instantiated into assembly here
+    1 |         v_mul_i32_i24_sdwa v20, v20, v14 dst_sel:DWORD src1_sel:BYTE_1
+      |         ^
+/home/user/hip-kernel/b4sdwa/probe.cpp:42:49: error: sdwa variant of this instruction is not supported
+   42 |   int w2 = (int)(int8_t)(w >> 16); asm volatile("v_mul_i32_i24_sdwa %0, %1, %2 dst_sel:DWORD src1_sel:BYTE_2" : "=v"(p) : "v"(w2), "v"(x)); r += p;
+      |                                                 ^
+<inline asm>:1:2: note: instantiated into assembly here
+    1 |         v_mul_i32_i24_sdwa v21, v21, v14 dst_sel:DWORD src1_sel:BYTE_2
+      |         ^
+/home/user/hip-kernel/b4sdwa/probe.cpp:43:49: error: sdwa variant of this instruction is not supported
+   43 |   int w3 = (int)(int8_t)(w >> 24); asm volatile("v_mul_i32_i24_sdwa %0, %1, %2 dst_sel:DWORD src1_sel:BYTE_3" : "=v"(p) : "v"(w3), "v"(x)); r += p;
+      |                                                 ^
+<inline asm>:1:2: note: instantiated into assembly here
+    1 |         v_mul_i32_i24_sdwa v14, v18, v14 dst_sel:DWORD src1_sel:BYTE_3
+      |         ^
+/home/user/hip-kernel/b4sdwa/probe.cpp:40:49: error: sdwa variant of this instruction is not supported
+   40 |   int w0 = (int)(int8_t)(w);       asm volatile("v_mul_i32_i24_sdwa %0, %1, %2 dst_sel:DWORD src1_sel:BYTE_0" : "=v"(p) : "v"(w0), "v"(x)); r += p;
+      |                                                 ^
+<inline asm>:1:2: note: instantiated into assembly here
+    1 |         v_mul_i32_i24_sdwa v23, v23, v18 dst_sel:DWORD src1_sel:BYTE_0
+      |         ^
+/home/user/hip-kernel/b4sdwa/probe.cpp:41:49: error: sdwa variant of this instruction is not supported
+   41 |   int w1 = (int)(int8_t)(w >> 8);  asm volatile("v_mul_i32_i24_sdwa %0, %1, %2 dst_sel:DWORD src1_sel:BYTE_1" : "=v"(p) : "v"(w1), "v"(x)); r += p;
+      |                                                 ^
+<inline asm>:1:2: note: instantiated into assembly here
+    1 |         v_mul_i32_i24_sdwa v24, v24, v18 dst_sel:DWORD src1_sel:BYTE_1
+      |         ^
+/home/user/hip-kernel/b4sdwa/probe.cpp:42:49: error: sdwa variant of this instruction is not supported
+   42 |   int w2 = (int)(int8_t)(w >> 16); asm volatile("v_mul_i32_i24_sdwa %0, %1, %2 dst_sel:DWORD src1_sel:BYTE_2" : "=v"(p) : "v"(w2), "v"(x)); r += p;
+      |                                                 ^
+<inline asm>:1:2: note: instantiated into assembly here
+    1 |         v_mul_i32_i24_sdwa v25, v25, v18 dst_sel:DWORD src1_sel:BYTE_2
+      |         ^
+fatal error: too many errors emitted, stopping now [-ferror-limit=]
+20 errors generated when compiling for gfx1201.
+failed to execute:/opt/rocm-7.2.4/lib/llvm/bin/clang++  --offload-arch=gfx1010 --offload-arch=gfx1201 --driver-mode=g++ --hip-link  -O3 -DSDWA_FORM=1 -o "/home/user/hip-kernel/b4sdwa/probe1" -x hip /home/user/hip-kernel/b4sdwa/probe.cpp

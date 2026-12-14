@@ -1,0 +1,8 @@
+/home/user/hip-kernel/b4sdwa2/harnessA.cpp:152:40: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+  152 | __global__ void __launch_bounds__(256) gemm_tiled(const Block* __restrict__ W, const BlockA* __restrict__ X,
+      |                                        ^
+1 warning generated when compiling for gfx1010.
+/home/user/hip-kernel/b4sdwa2/harnessA.cpp:152:40: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+  152 | __global__ void __launch_bounds__(256) gemm_tiled(const Block* __restrict__ W, const BlockA* __restrict__ X,
+      |                                        ^
+1 warning generated when compiling for gfx1201.

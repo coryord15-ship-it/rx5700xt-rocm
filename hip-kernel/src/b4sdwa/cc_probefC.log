@@ -1,0 +1,3 @@
+clang (LLVM option parsing): Unknown command line argument '-mattr=+sdwa,+sdwa-oreg,+sdwa-scalar'.  Try: 'clang (LLVM option parsing) --help'
+clang (LLVM option parsing): Did you mean '--color=+sdwa,+sdwa-oreg,+sdwa-scalar'?
+failed to execute:/opt/rocm-7.2.4/lib/llvm/bin/clang++  --offload-arch=gfx1010 --offload-arch=gfx1201 --driver-mode=g++ --hip-link  -O3 -DSDWA_FORM=2 -mllvm -mattr=+sdwa,+sdwa-oreg,+sdwa-scalar -o "/home/user/hip-kernel/b4sdwa/probefC" -x hip /home/user/hip-kernel/b4sdwa/probe.cpp
