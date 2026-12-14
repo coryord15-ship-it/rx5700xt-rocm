@@ -1,0 +1,34 @@
+DEVICE AMD Radeon RX 5700 XT arch=gfx1010:xnack-
+MARK shape corr M=256 K=1024 N=256
+MARK anchor done corr
+RSLT grade b1_gemm M=256 K=1024 N=256 maxabs=1.202e-06 rel=1.771e-07 PASS
+RSLT grade tiled_bm M=256 K=1024 N=256 maxabs=1.202e-06 rel=1.771e-07 PASS
+MARK shape k17-weak M=256 K=2048 N=256
+MARK anchor done k17-weak
+RSLT grade b1_gemm M=256 K=2048 N=256 maxabs=2.210e-06 rel=2.760e-07 PASS
+RSLT grade tiled_bm M=256 K=2048 N=256 maxabs=2.210e-06 rel=2.760e-07 PASS
+RSLT time carrier M=256 K=2048 N=256 med_ms=0.183 GFLOPS=1463.3
+RSLT time b1_gemm M=256 K=2048 N=256 med_ms=0.105 GFLOPS=2566.3
+RSLT time tiled_bm M=256 K=2048 N=256 med_ms=0.381 GFLOPS=703.8
+MARK shape sq1024 M=1024 K=1024 N=1024
+MARK anchor done sq1024
+RSLT grade b1_gemm M=1024 K=1024 N=1024 maxabs=1.621e-06 rel=2.500e-07 PASS
+RSLT grade tiled_bm M=1024 K=1024 N=1024 maxabs=1.621e-06 rel=2.500e-07 PASS
+RSLT time carrier M=1024 K=1024 N=1024 med_ms=0.424 GFLOPS=5059.6
+RSLT time b1_gemm M=1024 K=1024 N=1024 med_ms=0.629 GFLOPS=3414.1
+RSLT time tiled_bm M=1024 K=1024 N=1024 med_ms=0.571 GFLOPS=3760.4
+MARK shape sq4096 M=4096 K=4096 N=4096
+MARK anchor done sq4096
+RSLT grade b1_gemm M=4096 K=4096 N=4096 maxabs=7.166e-06 rel=5.119e-07 PASS
+RSLT grade tiled_bm M=4096 K=4096 N=4096 maxabs=7.166e-06 rel=5.119e-07 PASS
+RSLT time carrier M=4096 K=4096 N=4096 med_ms=27.197 GFLOPS=5053.5
+RSLT time b1_gemm M=4096 K=4096 N=4096 med_ms=61.364 GFLOPS=2239.7
+RSLT time tiled_bm M=4096 K=4096 N=4096 med_ms=27.602 GFLOPS=4979.2
+MARK shape down17-weak M=2048 K=11008 N=256
+MARK anchor done down17-weak
+RSLT grade b1_gemm M=2048 K=11008 N=256 maxabs=1.468e-05 rel=6.300e-07 PASS
+RSLT grade tiled_bm M=2048 K=11008 N=256 maxabs=1.468e-05 rel=6.300e-07 PASS
+RSLT time carrier M=2048 K=11008 N=256 med_ms=2.451 GFLOPS=4709.0
+RSLT time b1_gemm M=2048 K=11008 N=256 med_ms=5.297 GFLOPS=2179.0
+RSLT time tiled_bm M=2048 K=11008 N=256 med_ms=2.970 GFLOPS=3886.9
+ALLDONE

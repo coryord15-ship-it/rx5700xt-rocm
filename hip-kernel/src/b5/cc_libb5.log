@@ -1,0 +1,54 @@
+/home/user/hip-kernel/b5/b8x2_lib_b5.cpp:308:47: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  308 |   if(wsnum > g_scratchWs_sz){ if(g_scratchWs) hipFree(g_scratchWs); if(hipMalloc(&g_scratchWs, wsnum * 4) != hipSuccess) return 13; g_scratchWs_sz = wsnum; }
+      |                                               ^~~~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b5/b8x2_lib_b5.cpp:309:47: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  309 |   if(xsnum > g_scratchXs_sz){ if(g_scratchXs) hipFree(g_scratchXs); if(hipMalloc(&g_scratchXs, xsnum * 4) != hipSuccess) return 14; g_scratchXs_sz = xsnum; }
+      |                                               ^~~~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b5/b8x2_lib_b5.cpp:346:44: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  346 |   if(cnum > g_scratchC_sz){ if(g_scratchC) hipFree(g_scratchC); if(hipMalloc(&g_scratchC, cnum * 4) != hipSuccess) return 10; g_scratchC_sz = cnum; }
+      |                                            ^~~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b5/b8x2_lib_b5.cpp:347:47: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  347 |   if(xqnum > g_scratchXq_sz){ if(g_scratchXq) hipFree(g_scratchXq); if(hipMalloc(&g_scratchXq, xqnum * sizeof(BlockA)) != hipSuccess) return 11; g_scratchXq_sz = xqnum; }
+      |                                               ^~~~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b5/b8x2_lib_b5.cpp:348:47: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  348 |   if(xhnum > g_scratchXh_sz){ if(g_scratchXh) hipFree(g_scratchXh); if(hipMalloc(&g_scratchXh, xhnum * 2) != hipSuccess) return 12; g_scratchXh_sz = xhnum; }
+      |                                               ^~~~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b5/b8x2_lib_b5.cpp:160:40: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+  160 | __global__ void __launch_bounds__(256) gemm_tiled(const Block* __restrict__ W, const BlockA* __restrict__ X,
+      |                                        ^
+6 warnings generated when compiling for gfx1010.
+/home/user/hip-kernel/b5/b8x2_lib_b5.cpp:308:47: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  308 |   if(wsnum > g_scratchWs_sz){ if(g_scratchWs) hipFree(g_scratchWs); if(hipMalloc(&g_scratchWs, wsnum * 4) != hipSuccess) return 13; g_scratchWs_sz = wsnum; }
+      |                                               ^~~~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b5/b8x2_lib_b5.cpp:309:47: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  309 |   if(xsnum > g_scratchXs_sz){ if(g_scratchXs) hipFree(g_scratchXs); if(hipMalloc(&g_scratchXs, xsnum * 4) != hipSuccess) return 14; g_scratchXs_sz = xsnum; }
+      |                                               ^~~~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b5/b8x2_lib_b5.cpp:346:44: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  346 |   if(cnum > g_scratchC_sz){ if(g_scratchC) hipFree(g_scratchC); if(hipMalloc(&g_scratchC, cnum * 4) != hipSuccess) return 10; g_scratchC_sz = cnum; }
+      |                                            ^~~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b5/b8x2_lib_b5.cpp:347:47: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  347 |   if(xqnum > g_scratchXq_sz){ if(g_scratchXq) hipFree(g_scratchXq); if(hipMalloc(&g_scratchXq, xqnum * sizeof(BlockA)) != hipSuccess) return 11; g_scratchXq_sz = xqnum; }
+      |                                               ^~~~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b5/b8x2_lib_b5.cpp:348:47: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  348 |   if(xhnum > g_scratchXh_sz){ if(g_scratchXh) hipFree(g_scratchXh); if(hipMalloc(&g_scratchXh, xhnum * 2) != hipSuccess) return 12; g_scratchXh_sz = xhnum; }
+      |                                               ^~~~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b5/b8x2_lib_b5.cpp:160:40: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+  160 | __global__ void __launch_bounds__(256) gemm_tiled(const Block* __restrict__ W, const BlockA* __restrict__ X,
+      |                                        ^
+6 warnings generated when compiling for gfx1201.
+/home/user/hip-kernel/b5/b8x2_lib_b5.cpp:308:47: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  308 |   if(wsnum > g_scratchWs_sz){ if(g_scratchWs) hipFree(g_scratchWs); if(hipMalloc(&g_scratchWs, wsnum * 4) != hipSuccess) return 13; g_scratchWs_sz = wsnum; }
+      |                                               ^~~~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b5/b8x2_lib_b5.cpp:309:47: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  309 |   if(xsnum > g_scratchXs_sz){ if(g_scratchXs) hipFree(g_scratchXs); if(hipMalloc(&g_scratchXs, xsnum * 4) != hipSuccess) return 14; g_scratchXs_sz = xsnum; }
+      |                                               ^~~~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b5/b8x2_lib_b5.cpp:346:44: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  346 |   if(cnum > g_scratchC_sz){ if(g_scratchC) hipFree(g_scratchC); if(hipMalloc(&g_scratchC, cnum * 4) != hipSuccess) return 10; g_scratchC_sz = cnum; }
+      |                                            ^~~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b5/b8x2_lib_b5.cpp:347:47: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  347 |   if(xqnum > g_scratchXq_sz){ if(g_scratchXq) hipFree(g_scratchXq); if(hipMalloc(&g_scratchXq, xqnum * sizeof(BlockA)) != hipSuccess) return 11; g_scratchXq_sz = xqnum; }
+      |                                               ^~~~~~~~~~~~~~~~~~~~
+/home/user/hip-kernel/b5/b8x2_lib_b5.cpp:348:47: warning: ignoring return value of type 'hipError_t' declared with 'nodiscard' attribute [-Wunused-value]
+  348 |   if(xhnum > g_scratchXh_sz){ if(g_scratchXh) hipFree(g_scratchXh); if(hipMalloc(&g_scratchXh, xhnum * 2) != hipSuccess) return 12; g_scratchXh_sz = xhnum; }
+      |                                               ^~~~~~~~~~~~~~~~~~~~
+5 warnings generated when compiling for host.
