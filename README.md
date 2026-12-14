@@ -203,5 +203,6 @@ MIT — see `LICENSE` (decided by the project owner Dec 10, 2026; the
 same license as rocBLAS itself). This repo is the published record,
 released under the owner's Dec 10 ruling (our library to our own
 repo, the rocBLAS changes to a fork, the llama findings to issue
-#34232). Status, in one line: **experimental — measured on one rig**
-(the exact hardware and stacks are listed at the top of this file).
+#34232). Status, in one line: **Experimental, measured on one rig
+(Ryzen 9 9900X3D, RX 9070 XT, RX 5700 XT, ROCm 7.2.4). These numbers
+are from that machine and aren't promises about yours.**
