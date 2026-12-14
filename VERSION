@@ -1,3 +1,4 @@
-0.1.0-draft
+0.1.0
 Snapshot: tests 1-300, Dec 10, 2026
-Status: NOT PUBLISHED — license (MIT), repo shape, and timing decided by Cory Dec 10, 2026; publication on R1 success (R1 closed SUCCESS, test 282).
+Status: PUBLIC — license (MIT), repo shape, and timing decided by Cory Dec 10, 2026; publication followed R1 success (R1 closed SUCCESS, test 282). Later additions: the authentication campaign and the HIP kernel package (Dec 13, 2026).
+Status wording (DRAFT, proposed in the packaging pass for the owner's confirmation): "Experimental — measured on one rig; see README for the exact hardware and stack."

@@ -65,6 +65,35 @@ The Windows stack above and the Linux stack here disagree about almost
 everything except the conclusion: the card computes correctly and fast
 when the software lets it.
 
+## Dec 13, 2026 — authentication campaign + the packed-format kernel
+
+Two later additions, written up in full in the repo:
+
+- **Authentication campaign** (`AUTHENTICATION-CAMPAIGN.md`): five
+  house formats — f16_e4m11, blk_int8el_b16, B8-X2, B8-X1,
+  blk_f8_e4m3_b32 — authenticated end-to-end inside real models on
+  every test bed, and again under whole-model spill; three candidate
+  formats failed the same exam everywhere and stay on the record as
+  failures.
+- **The B8-X2 kernel** (`HIP-KERNEL.md`, package in `hip-kernel/`): a
+  hand-written HIP kernel that reads the packed 8.5-bit format
+  natively on gfx1010, where the stock route scores zero (stock ROCm
+  ships no FP16 Tensile data for this card at all). End-to-end decode
+  on Qwen2.5-3B: **46.41 tok/s vs 4.01 tok/s for the FP16-carrier
+  route (11.58×)**, graded against an FP64 reference. The honest
+  caveats travel with the number: the harness is hand-written, not a
+  tuned runtime; at large batch the GEMM merely ties the carrier; and
+  the 400 GB/s stretch target for the streaming kernel was missed
+  (320 GB/s measured).
+
+## Upstream filings
+
+- llama.cpp: [ggml-org/llama.cpp#34232](https://github.com/ggml-org/llama.cpp/issues/34232) — the MTP sidecar crash (also in `docs/llama-cpp-issue-34232.md`).
+- The ROCm-side filings (hipBLASLt heuristic issue #16604, the
+  TensileLite fix PR #17735, the gfx1310 rocBLAS PR #17721) live with
+  the toolkit that produced them, in the sister repo
+  [anychip](https://github.com/coryord15-ship-it/anychip).
+
 The claim we set out to earn: **an RDNA1 card can do everything an
 RDNA4 card can do, just much slower** — native, shimmed, or emulated,
 speed and error measured honestly. Speed parity was never the goal.
@@ -101,13 +130,17 @@ command in each job script: `hipcc --offload-arch=gfx1010`.
 README.md                 this file
 TEST-RECORD.md            all 300 tests, chronological, pass/fail/walled with numbers
 LIBRARY-CATALOG.md        the library entries with hashes, shapes, jobs (eight numbered entries, incl. Linux Entry #7 and the from-source rocBLAS Entry #8)
+HIP-KERNEL.md             the B8-X2 packed-format kernel write-up (Dec 13, 2026)
+hip-kernel/               the HIP kernel package: sources, records, build outputs manifest
+AUTHENTICATION-CAMPAIGN.md  the format authentication campaign write-up (Dec 13, 2026)
 lib/                      the six shipped modules + four HIP kernel sources
-scripts/                  all 334 job scripts that produced the record (snapshots)
+scripts/                  all 334 job scripts that produced the record (snapshots; see scripts/README.md)
 docs/
   fsr-rdna1-feasibility.md    can FSR run on this card? verdict + gates
   llama-cpp-issue-34232.md    the MTP sidecar crash, filed upstream
   environment-fingerprint.txt driver / OS / RAM / venv versions
-PACKAGE-STATUS.md         snapshot scope, verification, what's still in flight
+PACKAGE-STATUS.md         snapshot scope, verification, what's still in flight (build-time record, preserved as written Dec 10)
+CHANGELOG.md, RELEASE-NOTES.md, VERSION   release bookkeeping
 ```
 
 ## How to reproduce
@@ -167,7 +200,8 @@ measured, with the code to do it yourself.
 ## License
 
 MIT — see `LICENSE` (decided by the project owner Dec 10, 2026; the
-same license as rocBLAS itself). Nothing here is published yet;
-publication follows the owner's Dec 10 ruling (our library to our own
+same license as rocBLAS itself). This repo is the published record,
+released under the owner's Dec 10 ruling (our library to our own
 repo, the rocBLAS changes to a fork, the llama findings to issue
-#34232).
+#34232). Status, in one line: **experimental — measured on one rig**
+(the exact hardware and stacks are listed at the top of this file).

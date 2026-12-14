@@ -1,9 +1,12 @@
-# Release notes — v0.1.0 (DRAFT, not published)
+# Release notes — v0.1.0
 
-**Status: DRAFT for Cory's review. Nothing in this package has been
-published, posted, or sent anywhere. The publication decisions were
-made by Cory on Dec 10, 2026 (MIT license; per-venue repo shape;
-publish once R1 succeeded — it did, test 282) — see PACKAGE-STATUS.md.**
+**Status: PUBLIC. This release was published to GitHub under MIT.
+The publication decisions were made by Cory on Dec 10, 2026 (MIT
+license; per-venue repo shape; publish once R1 succeeded — it did,
+test 282) — see PACKAGE-STATUS.md, which is preserved as the
+build-time record of the pre-publication snapshot. (These notes were
+drafted before publication; the status line was corrected in the
+packaging pass, Dec 14, 2026.)**
 
 Snapshot: tests 1–300, Dec 10, 2026.
 
