@@ -1,0 +1,20 @@
+DEVICE AMD Radeon RX 5700 XT arch=gfx1010:xnack-
+HAVE_SDWA 0
+RSLT grade b1_gemm M=256 K=1024 N=256 maxabs=1.202e-06 rel=1.771e-07 PASS
+RSLT grade tiled_bm M=256 K=1024 N=256 maxabs=1.202e-06 rel=1.771e-07 PASS
+RSLT grade tiled_sdwa M=256 K=1024 N=256 NOT_RUN (sdwa probe failed)
+RSLT grade b1_gemm M=1024 K=1024 N=1024 maxabs=1.855e-06 rel=2.985e-07 PASS
+RSLT grade tiled_bm M=1024 K=1024 N=1024 maxabs=1.855e-06 rel=2.985e-07 PASS
+RSLT grade tiled_sdwa M=1024 K=1024 N=1024 NOT_RUN (sdwa probe failed)
+RSLT time carrier M=1024 K=1024 N=1024 med_ms=0.425 GFLOPS=5055.3
+RSLT time b1_gemm M=1024 K=1024 N=1024 med_ms=0.629 GFLOPS=3413.7
+RSLT time tiled_bm M=1024 K=1024 N=1024 med_ms=0.555 GFLOPS=3867.4
+RSLT time tiled_sdwa M=1024 K=1024 N=1024 NOT_RUN (sdwa probe failed)
+RSLT grade b1_gemm M=4096 K=4096 N=4096 maxabs=7.543e-06 rel=5.562e-07 PASS
+RSLT grade tiled_bm M=4096 K=4096 N=4096 maxabs=7.543e-06 rel=5.562e-07 PASS
+RSLT grade tiled_sdwa M=4096 K=4096 N=4096 NOT_RUN (sdwa probe failed)
+RSLT time carrier M=4096 K=4096 N=4096 med_ms=27.207 GFLOPS=5051.6
+RSLT time b1_gemm M=4096 K=4096 N=4096 med_ms=61.332 GFLOPS=2240.9
+RSLT time tiled_bm M=4096 K=4096 N=4096 med_ms=27.606 GFLOPS=4978.6
+RSLT time tiled_sdwa M=4096 K=4096 N=4096 NOT_RUN (sdwa probe failed)
+ALLDONE
